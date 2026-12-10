@@ -191,10 +191,12 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
     if rel in set(cfg["archive_paths"]):
         return True
     header = "\n".join(text.splitlines()[:15])
-    if rel.startswith("docs/adr/") and "Superseded" in header:
+    if rel.startswith("docs/adr/") and (
+        "Superseded" in header or "已取代" in header or "已被取代" in header or "已废弃" in header or "历史归档" in header
+    ):
         return True
     if rel.startswith("docs/specs/") and (
-        "历史归档" in header or "Archived" in header or "Superseded" in header
+        "历史归档" in header or "Archived" in header or "Superseded" in header or "已归档" in header
     ):
         return True
     return False

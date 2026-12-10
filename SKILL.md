@@ -21,6 +21,11 @@ description: >-
    - **每大版本只保留 1 份 Spec**：`docs/specs/vX.Y-<name>-spec.md` 作为产品 PRD 与功能记录；评审避坑台账并入该 Spec 附录，不再另存平行 Plan 文档；
    - **文档严禁记流水账**：提交级历史全部留给 `git log`。`INTERFACE_CONTRACTS.md` **不限制总行数**（随系统复杂度自然增长），但机械禁止 `接口变更台账`/`Change Ledger` 章节、禁止单行超 600 字节塞多段日志、禁止大段抄写源码/SQL DDL。
 3. **存量审计先评审再动手**：进入 Audit 模式时，必须先完成只读盘点并给出删/留/归档方案让用户 Review，**获批前严禁修改或删除任何文件**。
+4. **四条通用工程判断基线（Mode A 与 Mode B 均须落入 `AGENTS.md`）**：
+   - **契约与 ADR 先行**：改协议、Schema、目录或核心接口前先就地更新契约；重大折衷先落编号 ADR；
+   - **小步串行与先核 Spec**：大任务拆小步、派活带可执行 DoD；验收先逐条核对 Spec 功能达成与强断言覆盖，再看测试绿灯与截图；
+   - **同类通查**：指出一处遗漏须立即排查同类问题并一次补齐；
+   - **五级防复发沉淀**：修 Bug/纠错后按下方五级决策树自上而下闭环，绝不把流水账写进文档。
 
 ---
 
@@ -74,11 +79,13 @@ description: >-
    - 将文档与条款归入三类：① 重复代码/类型（删并改路径索引）、② 可机械强制执行（迁入类型/测试/脚本后删字）、③ 不可简化判断或历史资产（去重保留或原文归档）；
    - 输出清晰方案给用户 Review：明确哪些**原文归档**（`product-research/`、旧版 `specs/`、`Superseded` ADR）、哪些**合并去重**（Plan 避坑并入 Spec 附录、合同删流水账、`PROGRESS.md` 走 Mode C 压缩）、哪些**删除**（仅一次性历史流水/废置操作单），以及拟落地的机械守卫清单。
 2. **等待用户明确拍板**（删除清单、目录命名、预算阈值）。
-3. **先建护栏 → 再重组去重**：
-   - 安装 `scripts/check-docs-and-layout.py`，并参考 [references/mechanical-guards-catalog.md](./references/mechanical-guards-catalog.md) 补齐语言原生的架构/契约/高频回归守卫测试；
-   - 将文档重组为 `docs/{specs,product-research,runbook,adr}/`，以 `docs/TREE.md` 为唯一双向校验索引，并在 `AGENTS.md` 完整保留全部契约指路；
+3. **先建护栏 → 再重组去重与基线对齐**：
+   - 安装 `scripts/check-docs-and-layout.py` 与可选 `scripts/install-git-hooks.sh`（确认是否启用 `pre-commit`），核查并补齐 `CLAUDE.md`/`GEMINI.md -> AGENTS.md` 软链，并参考 [references/mechanical-guards-catalog.md](./references/mechanical-guards-catalog.md) 补齐语言原生架构/契约/高频回归守卫测试；
+   - 将文档重组为 `docs/{specs,product-research,runbook,adr}/`，以 `docs/TREE.md` 为唯一双向校验索引；
+   - **逐份对照基线补齐（防 Mode B 漏掉 Mode A 模板要素）**：瘦身 `AGENTS.md` 时须对照 [resources/AGENTS.md.tmpl](./resources/AGENTS.md.tmpl) 补齐全部契约指路与上述 4 条通用工程判断基线，并与该仓库特有的不可机械化安全/业务红线**取并集保留**；其余契约文档逐项核对 [references/audit-rubric.md](./references/audit-rubric.md) 的「七份契约基线对齐清单」；
    - 复用 **Mode C** 压缩 `docs/PROGRESS.md`。
-4. **实证验收与汇报**：
+4. **原子提交与实证验收汇报**：
+   - 优先按「Commit 1：守卫脚本与测试 → 拿到真实短 SHA 写入 `docs/PROGRESS.md` → Commit 2：文档重组与看板」两步原子提交，**严禁在 `PROGRESS.md` 留下 `见提交` / `TBD` 等占位符**；
    - 运行守卫脚本与项目全量编译/测试（0 warning、0 失败、0 断链）；
    - 汇报改造前后 4 组精确 UTF-8 字节对比（默认入口 / 活跃文档 / 历史归档 / 全仓合计），并用实证说明留下的文本为何值得占用上下文窗口。
 
