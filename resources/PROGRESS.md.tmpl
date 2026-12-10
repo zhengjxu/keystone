@@ -1,0 +1,38 @@
+# PROGRESS — 跨会话项目进度与交接账本
+
+> **用途**：{{PROJECT_NAME}} 跨会话 / 跨 Harness 实时状态看板，新会话 2 分钟内建立上下文。
+> **看板纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 提醒滚动压缩）；未验证严禁标 `DONE`；完整历史明细交由 Git 留存。
+
+---
+
+## 1. 项目定位与已实测环境事实
+
+- **目标**：{{PROJECT_SUMMARY}}
+- **工具链与运行环境**：{{TOOLCHAIN_FACTS}}
+- **关键外部约束**：{{ENVIRONMENT_CONSTRAINTS}}
+
+---
+
+## 2. 当前总体状态（`{{VERSION}}`，`main`）
+
+- **当前阶段**：初始化完成，等待启动首个里程碑（见 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md)）。
+- **现行权威文档入口**：[AGENTS.md](../AGENTS.md) · [TREE.md](TREE.md) · [INTERFACE_CONTRACTS.md](INTERFACE_CONTRACTS.md) · [adr/README.md](adr/README.md) · [验收手册](runbook/acceptance.md)。
+
+---
+
+## 3. 里程碑总览与待办
+
+| 阶段 | 状态 | 关键提交 | 验收摘要 |
+| :--- | :---: | :--- | :--- |
+| M0：项目初始化与契约建制 | `IN_PROGRESS` | — | 完成目录契约、Spec 草案与机械守卫脚本 |
+
+- [ ] 完善 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md) 与核心 DoD。
+- [ ] 冻结首批接口契约并补齐项目原生架构守卫测试。
+
+---
+
+## 4. 最近会话交接日志（滚动保留近 8 条；完整历史见 Git）
+
+| 日期 | 会话 | Commit | 事项与验证证据 | 交接建议 |
+| :--- | :--- | :--- | :--- | :--- |
+| {{DATE}} | Init | — | 初始化项目契约文档与 `scripts/check-docs-and-layout.py` 机械守卫（0 error / 0 warning）。 | 完善 v0.1 Spec 后启动 M0 开发。 |

@@ -1,0 +1,34 @@
+# ADR — 架构决策记录（Architecture Decision Records）
+
+> **原则**：每次重大技术选型或架构折衷必须形成一条编号 ADR，明确记录「为何选 A、为何否决 B、哪些边界不可回退」，防止跨会话盲目推翻已实测验证的设计。被取代的旧 ADR 标记 `Superseded by ADR-XXXX` 并原文留档。全仓导航见 [TREE.md](../TREE.md)。
+
+## 决策索引
+
+| 编号 | 标题 | 状态 | 日期 |
+| :--- | :--- | :---: | :--- |
+| *(待新增 ADR-0001)* | — | — | — |
+
+---
+
+## 新增 ADR 模板
+
+文件命名：`docs/adr/NNNN-short-kebab-title.md`（现行 ADR 保持精炼 `≤ 6 KiB`）
+
+```markdown
+# ADR-NNNN: <决策标题>
+
+- **状态**：Proposed | Accepted | Superseded by ADR-XXXX
+- **日期**：YYYY-MM-DD
+
+## 背景（Context）
+描述触发决策的真实约束、环境事实或痛点。
+
+## 决策（Decision）
+清晰陈述最终选定的方案。
+
+## 否决的备选方案（Rejected Alternatives）
+逐项列出为什么不选其他常见方案，防止后续会话误改回去。
+
+## 后果与约束（Consequences & Invariants）
+列出本决策带来的红线、权衡及对应的机械守卫测试。
+```
