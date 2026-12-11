@@ -95,7 +95,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         r"^\s*type\s+[A-Z]\w*\s+struct\s*\{",
     ],
     "active_adr_max_bytes": 6144,
-    "archive_prefixes": ["docs/product-research/"],
+    "archive_prefixes": ["docs/product-research/", "docs/research/", "docs/archive/"],
     "archive_paths": [],
     "banned_active_patterns": [],
     "forbidden_tracked_suffixes": [
@@ -489,13 +489,14 @@ def check_markdown_links_budgets_and_antilog(
             if len(lines) > max_lines:
                 errors.append(
                     f"`docs/PROGRESS.md` has {len(lines)} lines (max {max_lines}). "
-                    "Run Mode C rolling compaction: record `git show <sha>:docs/PROGRESS.md`, fold completed milestones, keep latest 8 handoffs."
+                    "Run Mode C cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
+                    "fold them into 1 row in the Milestone Summary table (with archive link & `git show <sha>`), and keep latest 8 handoffs."
                 )
                 over_hard = True
             if len(raw) > max_bytes:
                 errors.append(
                     f"`docs/PROGRESS.md` is {len(raw)} bytes (max {max_bytes}). "
-                    "Run Mode C rolling compaction to keep the live board lightweight."
+                    "Run Mode C cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
                 )
                 over_hard = True
             for idx, line in enumerate(lines, start=1):
@@ -503,7 +504,7 @@ def check_markdown_links_budgets_and_antilog(
                 if line_bytes > max_line_bytes:
                     errors.append(
                         f"`docs/PROGRESS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
-                        "Split dense bullets or leave commit-level details in git commits."
+                        "Split dense bullets or move detailed logs to `docs/tasks/` (active) or `docs/archive/` (completed)."
                     )
                     over_hard = True
 
@@ -514,7 +515,7 @@ def check_markdown_links_budgets_and_antilog(
                     pct = max(len(lines) / max_lines, len(raw) / max_bytes) * 100.0
                     warnings.append(
                         f"`docs/PROGRESS.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
-                        "Consider running Mode C rolling compaction soon (record `git show <sha>:docs/PROGRESS.md` and fold completed milestones)."
+                        "Consider running Mode C: archive completed milestone logs to `docs/archive/` and fold them into the Milestone Summary table."
                     )
 
         elif rel == "docs/INTERFACE_CONTRACTS.md":

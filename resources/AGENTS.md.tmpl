@@ -3,11 +3,12 @@
 > 共用入口：`CLAUDE.md`、`GEMINI.md` 软链至此。
 
 ## 1. 契约与文档导航（全量双向索引见 `docs/TREE.md`）
-1. [docs/PROGRESS.md](docs/PROGRESS.md) — 实时状态看板（`{{VERSION}}`）、本机实测环境与交接记录。
+1. [docs/PROGRESS.md](docs/PROGRESS.md) — 项目总览态、全部 Milestone 总览、活跃执行区与近期交接。
 2. [docs/TREE.md](docs/TREE.md) — 全仓目录、版本化文档索引与模块边界（守卫脚本双向校验）。
 3. [docs/INTERFACE_CONTRACTS.md](docs/INTERFACE_CONTRACTS.md) — 现行跨进程/模块接口契约（不记变更台账）。
 4. [docs/adr/README.md](docs/adr/README.md) — 编号架构决策记录（修改核心机制前必读防回退）。
-5. 现行规格：[v0.1 产品规格](docs/specs/v0.1-{{PROJECT_SLUG}}-spec.md) · [验收手册](docs/runbook/acceptance.md)（历史归档 Spec 与 `docs/product-research/` 仅回溯决策时按需查阅）。
+5. 静态规格与手册：[v0.1 产品规格](docs/specs/v0.1-{{PROJECT_SLUG}}-spec.md)（含 Milestone/Step 与 DoD，非需求/计划变更不动）· [验收手册](docs/runbook/acceptance.md)。
+   - *冷归档与按需区*：`docs/archive/`、`docs/product-research/`（及历史 Spec）永不默认加载，仅核查历史事实或回溯决策时按需查阅；超大型多线并行单项位于 `docs/tasks/`。
 
 ## 2. 自动化门禁（机械守卫优先于文字记忆）
 - 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`；项目构建/测试：`{{VERIFY_CMD}}`；可选提交钩子：`./scripts/install-git-hooks.sh`。
@@ -16,9 +17,9 @@
 ## 3. 自动化无法替代的工程判断与经验沉淀
 - **契约与 ADR 先行**：改跨进程协议、Schema、目录或核心接口前，先就地更新 `INTERFACE_CONTRACTS.md` / `TREE.md`；重大折衷与否决方案先落 `docs/adr/NNNN-*.md`。
 - **小步串行与先核 Spec**：大任务拆小步串行推进，派活带可执行 DoD；验收必须先逐条核对 Spec 功能达成与强断言测试覆盖，再看测试绿灯与截图。
-- **同类通查与五级防复发沉淀**：指出一处遗漏立即通查同类；纠错或踩坑后按「**改类型/结构 → 补守卫测试与脱敏夹具（报错写清改法）→ 就地更新 Contract/ADR/Spec/Runbook → 万不得已才精炼写入本文件**」闭环，过程明细全留 Git。
+- **同类通查与三层防复发沉淀**：指出一处遗漏立即通查同类；纠错或踩坑按三层闭环——**① 改类型/结构 → ② 补守卫测试与脱敏夹具（报错写清改法）→ ③ 必须落文字时精准分流（外部事实/决策/规格/排障入 Contract/ADR/Spec/Runbook ＞ 跨仓判断才入本文件 ＞ 过程细节入热区并结项冷归档至 `docs/archive/` 与 Git）**。
 
 ## 4. 会话结束前交接
-1. 按任务粒度做原子 `git commit`（文档严禁写流水账）；
+1. 按任务粒度做原子 `git commit`（先提交代码/守卫拿到真实短 SHA，再更新看板，禁留 `见提交` 占位符）；
 2. 运行 `python3 scripts/check-docs-and-layout.py` 与 `{{VERIFY_CMD}}` 确保 0 error / 0 warning；
-3. 更新 [docs/PROGRESS.md](docs/PROGRESS.md)：未验证不标 `DONE`，附验证证据与 commit（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B 守卫，≥ 80% 及时滚动压缩）。
+3. 更新 [docs/PROGRESS.md](docs/PROGRESS.md)：未验证不标 `DONE`；Milestone 或 `docs/tasks/` 单项结项时立即**原文冷归档至 `docs/archive/`**、同步 `docs/TREE.md` 并在 `PROGRESS.md` 折叠为 1 行。

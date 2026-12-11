@@ -1,7 +1,7 @@
-# PROGRESS — 跨会话项目进度与交接账本
+# PROGRESS — 跨会话项目进度总览与活跃执行看板
 
-> **用途**：{{PROJECT_NAME}} 跨会话 / 跨 Harness 实时状态看板，新会话 2 分钟内建立上下文。
-> **看板纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 提醒滚动压缩）；未验证严禁标 `DONE`；完整历史明细交由 Git 留存。
+> **用途**：{{PROJECT_NAME}} 跨会话 / 跨 Harness 唯一实时总览看板（项目总览态 + 全部 Milestone 总览 + 当前活跃执行区 + 近 8 条交接）。
+> **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 提醒 Mode C 结项归档与折叠）；未验证严禁标 `DONE`；已完成里程碑的详单原文冷归档至 `docs/archive/`（并在下方总览表保留链接与 commit SHA）。
 
 ---
 
@@ -13,25 +13,34 @@
 
 ---
 
-## 2. 当前总体状态（`{{VERSION}}`，`main`）
+## 2. 项目总体状态（`{{VERSION}}`，`main`）
 
-- **当前阶段**：初始化完成，等待启动首个里程碑（见 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md)）。
-- **现行权威文档入口**：[AGENTS.md](../AGENTS.md) · [TREE.md](TREE.md) · [INTERFACE_CONTRACTS.md](INTERFACE_CONTRACTS.md) · [adr/README.md](adr/README.md) · [验收手册](runbook/acceptance.md)。
+- **当前阶段**：初始化完成，等待启动首个里程碑（静态规划与 DoD 见 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md)）。
+- **现行权威入口**：[AGENTS.md](../AGENTS.md) · [TREE.md](TREE.md) · [INTERFACE_CONTRACTS.md](INTERFACE_CONTRACTS.md) · [adr/README.md](adr/README.md) · [验收手册](runbook/acceptance.md)。
 
 ---
 
-## 3. 里程碑总览与待办
+## 3. 里程碑总览（始终保留全项目各阶段总览态）
 
-| 阶段 | 状态 | 关键提交 | 验收摘要 |
+| 里程碑 | 状态 | 关键提交 | 验收摘要 / 冷归档 |
 | :--- | :---: | :--- | :--- |
-| M0：项目初始化与契约建制 | `IN_PROGRESS` | — | 完成目录契约、Spec 草案与机械守卫脚本 |
+| M0：项目初始化与契约建制 | `IN_PROGRESS` | — | 目录契约、Spec 草案与机械守卫脚本（结项后详单迁 `docs/archive/` 并在此折叠为 1 行） |
 
-- [ ] 完善 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md) 与核心 DoD。
+---
+
+## 4. 当前活跃执行区（热区 — 结项即原文迁 `docs/archive/` 并折叠进 §3）
+
+> **两档约定**：
+> - **常规项目（档位 1）**：直接在此按 Spec 拆解当前进行中的 Milestone Step 清单（`- [ ]` / `- [x]`、实测事实与 commit），完成后整段原文切出归档到 `docs/archive/<milestone>-execution-log.md`，在此清空并折叠进 §3；
+> - **超大型 / 多子项目并行（档位 2）**：各活跃单项/topic 的过程流水账独立落盘在 `docs/tasks/<id>-<topic>.md`，此处仅保留各活跃单项的 1 行汇总状态与链接；单项结项即从 `docs/tasks/` 原文迁入 `docs/archive/` 并同步更新 `TREE.md`。
+
+### M0 执行清单（活跃）
+- [ ] 完善 [v0.1 产品规格](specs/v0.1-{{PROJECT_SLUG}}-spec.md) 的功能规格、Milestone/Step 拆解与 DoD。
 - [ ] 冻结首批接口契约并补齐项目原生架构守卫测试。
 
 ---
 
-## 4. 最近会话交接日志（滚动保留近 8 条；完整历史见 Git）
+## 5. 最近会话交接日志（滚动保留近 8 条；完整历史见 `docs/archive/` 与 Git）
 
 | 日期 | 会话 | Commit | 事项与验证证据 | 交接建议 |
 | :--- | :--- | :--- | :--- | :--- |
