@@ -2,13 +2,13 @@
 set -euo pipefail
 
 # Optional local Git pre-commit hook installer for repo-contracts-guard.
+# Supports standard repos, git worktrees, and submodules via `git rev-parse --git-common-dir`.
 # Runs scripts/check-docs-and-layout.py (and optional --extra-cmd) before each commit.
 #
 # Usage:
 #   ./scripts/install-git-hooks.sh [--force | --uninstall] [--extra-cmd "<command>"]
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOOK_PATH="$ROOT_DIR/.git/hooks/pre-commit"
 MARKER="# Managed by repo-contracts-guard install-git-hooks.sh"
 FORCE=0
 UNINSTALL=0
@@ -43,9 +43,17 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ ! -d "$ROOT_DIR/.git/hooks" ]]; then
-    echo "ERROR: $ROOT_DIR/.git/hooks not found (run git init first)." >&2
+if ! git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "ERROR: $ROOT_DIR is not a git repository (run git init first)." >&2
     exit 1
+fi
+
+CUSTOM_HOOKS_PATH="$(git -C "$ROOT_DIR" config --get core.hooksPath 2>/dev/null || true)"
+GIT_COMMON_DIR="$(git -C "$ROOT_DIR" rev-parse --git-common-dir)"
+if [[ "$GIT_COMMON_DIR" = /* ]]; then
+    HOOK_PATH="$GIT_COMMON_DIR/hooks/pre-commit"
+else
+    HOOK_PATH="$ROOT_DIR/$GIT_COMMON_DIR/hooks/pre-commit"
 fi
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
@@ -58,10 +66,22 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     exit 0
 fi
 
+if [[ ! -f "$ROOT_DIR/scripts/check-docs-and-layout.py" ]]; then
+    echo "ERROR: $ROOT_DIR/scripts/check-docs-and-layout.py not found." >&2
+    echo "Copy check_docs_and_layout.py to scripts/check-docs-and-layout.py (with hyphens) first." >&2
+    exit 1
+fi
+
+if [[ -n "$CUSTOM_HOOKS_PATH" ]]; then
+    echo "WARN: git config core.hooksPath is set to '$CUSTOM_HOOKS_PATH'; Git runs hooks from there instead of $HOOK_PATH." >&2
+fi
+
 if [[ -f "$HOOK_PATH" ]] && ! grep -qF "$MARKER" "$HOOK_PATH" && [[ "$FORCE" -ne 1 ]]; then
     echo "ERROR: Existing custom $HOOK_PATH found. Re-run with --force to overwrite." >&2
     exit 1
 fi
+
+mkdir -p "$(dirname "$HOOK_PATH")"
 
 cat > "$HOOK_PATH" <<EOF
 #!/usr/bin/env bash

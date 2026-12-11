@@ -8,8 +8,9 @@ Usage:
 
 Optional per-repo overrides live in `<repo>/.docguard.json`.
 Exit codes:
-    0  All hard guards passed (soft warnings such as PROGRESS >= 80% may still be printed)
+    0  All hard guards passed (soft warnings such as >= 80% budget may still be printed)
     1  One or more hard guards failed
+    2  Invalid CLI invocation or missing explicit --config file
 """
 
 from __future__ import annotations
@@ -37,6 +38,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         ".gitattributes",
         ".editorconfig",
         ".docguard.json",
+        ".env.example",
+        ".env.sample",
+        ".env.template",
         "LICENSE",
         "LICENSE.md",
         "Package.swift",
@@ -55,11 +59,22 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "Cargo.lock",
         "go.mod",
         "go.sum",
+        "Gemfile",
+        "Gemfile.lock",
+        "composer.json",
+        "composer.lock",
+        "flake.nix",
+        "flake.lock",
+        "pom.xml",
+        "build.gradle",
+        "build.gradle.kts",
+        "CMakeLists.txt",
         "Makefile",
         "Dockerfile",
     ],
     "allowed_root_dirs": [],
     "source_roots": ["Sources", "src", "pkg", "cmd", "app", "lib", "Tests", "tests"],
+    "two_level_source_roots": ["Sources"],
     "ignored_dir_names": [
         ".git",
         ".build",
@@ -87,12 +102,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "progress_max_bytes": 16384,
     "progress_max_line_bytes": 600,
     "contracts_max_line_bytes": 600,
-    "contracts_banned_headings": ["接口变更台账", "Change Ledger", "## Changelog"],
+    "contracts_banned_headings": ["接口变更台账", "Change Ledger", "Changelog"],
     "contracts_banned_fenced_patterns": [
         r"\bpublic\s+(protocol|enum|struct|class)\s+",
-        r"\bCREATE\s+TABLE\b",
-        r"\bexport\s+(interface|type|class)\s+",
-        r"^\s*type\s+[A-Z]\w*\s+struct\s*\{",
+        r"(?i)\bCREATE\s+TABLE\b",
+        r"\bexport\s+(interface|type|class|enum)\s+",
+        r"^\s*type\s+[A-Z]\w*\s+(struct|interface)\s*\{",
+        r"\bpub\s+(struct|enum|trait)\s+",
+        r"^\s*@dataclass\b",
+        r"^\s*class\s+[A-Z]\w*\s*\([^)]*\b(?:BaseModel|TypedDict)\b",
     ],
     "active_adr_max_bytes": 6144,
     "archive_prefixes": ["docs/product-research/", "docs/research/", "docs/archive/"],
@@ -100,8 +118,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "banned_active_patterns": [],
     "forbidden_tracked_suffixes": [
         ".sqlite",
+        ".sqlite3",
         ".sqlite-wal",
         ".sqlite-shm",
+        ".sqlite-journal",
         ".db",
         ".sock",
         ".tmp",
@@ -109,6 +129,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         ".DS_Store",
     ],
     "forbidden_tracked_names": [".env", ".env.local"],
+    "forbidden_env_exceptions": [".env.example", ".env.sample", ".env.template"],
     "forbidden_lock_exceptions": [
         "Cargo.lock",
         "package-lock.json",
@@ -123,6 +144,31 @@ DEFAULT_CONFIG: dict[str, Any] = {
     ],
 }
 
+STATUS_LINE_RE = re.compile(
+    r"^\s*(?:(?:>|[-*])\s*)*(?:\*\*)?(?:文档状态|状态|Status)(?:\*\*)?\s*[:：]\s*(.+)$",
+    re.IGNORECASE,
+)
+BRACKET_BADGE_RE = re.compile(r"\[([^\]]+)\](?!\()")
+ADR_SUPERSEDED_RE = re.compile(
+    r"\bSuperseded\b|已被.{0,30}取代|被.{0,30}取代|已废弃|历史归档|^[\s`*\[\(（]*已取代(?:\s|$|[（(：:·\|\]`])",
+    re.IGNORECASE,
+)
+SPEC_ARCHIVED_RE = re.compile(r"历史归档|已归档|\bArchived\b|\bSuperseded\b", re.IGNORECASE)
+SPEC_ACTIVE_RE = re.compile(r"现行|\bActive\b", re.IGNORECASE)
+INLINE_CODE_RE = re.compile(r"``.*?``|`[^`\n]+`")
+LINK_RE = re.compile(r'!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
+
+
+def _merge_unique_list(base: list[Any], extra: list[Any]) -> list[Any]:
+    seen: set[str] = set()
+    merged: list[Any] = []
+    for item in [*base, *extra]:
+        key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+        if key not in seen:
+            seen.add(key)
+            merged.append(item)
+    return merged
+
 
 def detect_repo_root(explicit: str | None) -> Path:
     if explicit:
@@ -131,7 +177,6 @@ def detect_repo_root(explicit: str | None) -> Path:
     for candidate in [cwd, *cwd.parents]:
         if (candidate / ".git").exists():
             return candidate
-    # Fallback to parent of scripts/ when invoked from scripts/check-docs-and-layout.py
     script_parent = Path(__file__).resolve().parent
     if script_parent.name == "scripts":
         return script_parent.parent
@@ -139,18 +184,27 @@ def detect_repo_root(explicit: str | None) -> Path:
 
 
 def load_config(repo_root: Path, explicit_config: str | None) -> dict[str, Any]:
-    cfg = dict(DEFAULT_CONFIG)
-    cfg_path = Path(explicit_config).resolve() if explicit_config else (repo_root / ".docguard.json")
-    if cfg_path.is_file():
-        with cfg_path.open("r", encoding="utf-8") as fh:
-            overrides = json.load(fh)
-        if not isinstance(overrides, dict):
-            raise ValueError(f"{cfg_path} must contain a JSON object")
-        for key, value in overrides.items():
-            if key.startswith("extra_") and key[6:] in cfg and isinstance(cfg[key[6:]], list) and isinstance(value, list):
-                cfg[key[6:]] = list(dict.fromkeys([*cfg[key[6:]], *value]))
-            else:
-                cfg[key] = value
+    cfg: dict[str, Any] = {
+        k: (list(v) if isinstance(v, list) else v) for k, v in DEFAULT_CONFIG.items()
+    }
+    if explicit_config:
+        cfg_path = Path(explicit_config).resolve()
+        if not cfg_path.is_file():
+            raise FileNotFoundError(f"Explicit config file not found: {cfg_path}")
+    else:
+        cfg_path = repo_root / ".docguard.json"
+        if not cfg_path.is_file():
+            return cfg
+
+    with cfg_path.open("r", encoding="utf-8") as fh:
+        overrides = json.load(fh)
+    if not isinstance(overrides, dict):
+        raise ValueError(f"{cfg_path} must contain a JSON object")
+    for key, value in overrides.items():
+        if key.startswith("extra_") and key[6:] in cfg and isinstance(cfg[key[6:]], list) and isinstance(value, list):
+            cfg[key[6:]] = _merge_unique_list(cfg[key[6:]], value)
+        else:
+            cfg[key] = value
     return cfg
 
 
@@ -158,14 +212,14 @@ def git_index_files(repo_root: Path) -> set[str]:
     if not (repo_root / ".git").exists():
         return set()
     proc = subprocess.run(
-        ["git", "-C", str(repo_root), "ls-files"],
+        ["git", "-C", str(repo_root), "ls-files", "-z"],
         capture_output=True,
         text=True,
         check=False,
     )
     if proc.returncode != 0:
         return set()
-    return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+    return {entry for entry in proc.stdout.split("\0") if entry}
 
 
 def walk_disk_files(base: Path, repo_root: Path, ignored_dirs: set[str]) -> list[str]:
@@ -190,23 +244,46 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
             return True
     if rel in set(cfg["archive_paths"]):
         return True
-    header = "\n".join(text.splitlines()[:15])
-    if rel.startswith("docs/adr/") and (
-        "Superseded" in header or "已取代" in header or "已被取代" in header or "已废弃" in header or "历史归档" in header
-    ):
-        return True
-    if rel.startswith("docs/specs/") and (
-        "历史归档" in header or "Archived" in header or "Superseded" in header or "已归档" in header
-    ):
-        return True
+    if rel == "docs/adr/README.md":
+        return False
+
+    header_lines = text.splitlines()[:15]
+
+    if rel.startswith("docs/adr/"):
+        for line in header_lines:
+            m = STATUS_LINE_RE.match(line)
+            if m and ADR_SUPERSEDED_RE.search(m.group(1)):
+                return True
+        return False
+
+    if rel.startswith("docs/specs/"):
+        for line in header_lines:
+            m = STATUS_LINE_RE.match(line)
+            if not m:
+                continue
+            status_val = m.group(1)
+            badge = BRACKET_BADGE_RE.search(status_val)
+            if badge:
+                badge_text = badge.group(1)
+                if SPEC_ARCHIVED_RE.search(badge_text):
+                    return True
+                if SPEC_ACTIVE_RE.search(badge_text):
+                    return False
+            cleaned = LINK_RE.sub("", status_val)
+            arch_m = SPEC_ARCHIVED_RE.search(cleaned)
+            act_m = SPEC_ACTIVE_RE.search(cleaned)
+            if arch_m and (act_m is None or arch_m.start() < act_m.start()):
+                return True
+        return False
+
     return False
 
 
 def check_harness_symlinks(repo_root: Path, cfg: dict[str, Any], errors: list[str]) -> None:
-    if not cfg.get("require_harness_symlinks", True):
-        return
     if not (repo_root / "AGENTS.md").exists():
         errors.append("Missing root `AGENTS.md`. Create AGENTS.md as the unified harness entry.")
+        return
+    if not cfg.get("require_harness_symlinks", True):
         return
     for link_name in cfg["harness_symlinks"]:
         link_path = repo_root / link_name
@@ -233,10 +310,10 @@ def check_layout_and_hygiene(
     ignored_dirs = set(cfg["ignored_dir_names"])
     forbidden_suffixes = tuple(cfg["forbidden_tracked_suffixes"])
     forbidden_names = set(cfg["forbidden_tracked_names"])
+    env_exceptions = set(cfg.get("forbidden_env_exceptions", []))
     lock_exceptions = set(cfg["forbidden_lock_exceptions"])
     docs_max_depth = int(cfg["docs_max_depth"])
 
-    # Combine git-tracked files with on-disk files in root & docs/scripts so new unstaged files are checked too.
     all_paths = set(tracked)
     for entry in repo_root.iterdir():
         name = entry.name
@@ -269,7 +346,10 @@ def check_layout_and_hygiene(
 
         if rel in tracked:
             basename = parts[-1]
-            if basename in forbidden_names:
+            is_forbidden_env = basename in forbidden_names or (
+                basename.startswith(".env.") and basename not in env_exceptions
+            )
+            if is_forbidden_env:
                 errors.append(
                     f"Forbidden secret/local file tracked in git: `{rel}`. Remove with `git rm --cached {rel}` and gitignore it."
                 )
@@ -297,7 +377,6 @@ def check_tree_bidirectional_sync(
     text = tree_path.read_text(encoding="utf-8")
     ignored_dirs = set(cfg["ignored_dir_names"])
 
-    # Determine valid top-level directories present on disk (plus standard names) so backtick scanning stays precise.
     top_dirs = {
         entry.name
         for entry in repo_root.iterdir()
@@ -306,10 +385,10 @@ def check_tree_bidirectional_sync(
     top_dirs.update({"docs", "scripts", "Resources", *cfg["source_roots"]})
     top_files = set(cfg["allowed_root_files"])
 
-    # Scan backticked tokens outside fenced code blocks.
     indexed_paths: set[str] = set()
     in_fence = False
     backtick_re = re.compile(r"`([^`\n]+)`")
+    path_token_re = re.compile(r"[\w./+@~-]+")
     placeholder_tokens = ("<", ">", "*", "…", "...", "X.Y", "NNNN")
 
     for line in text.splitlines():
@@ -326,9 +405,9 @@ def check_tree_bidirectional_sync(
             if token in top_files:
                 indexed_paths.add(token)
                 continue
-            if "/" in token:
+            if "/" in token and "//" not in token:
                 first = token.split("/", 1)[0]
-                if first in top_dirs and re.fullmatch(r"[A-Za-z0-9._/-]+", token):
+                if first in top_dirs and path_token_re.fullmatch(token):
                     indexed_paths.add(token)
 
     # 1. Forward check: every indexed path in docs/TREE.md must exist on disk.
@@ -367,6 +446,7 @@ def check_tree_bidirectional_sync(
 
     # 3. Reverse check: top-level source/test roots (case-exact on macOS APFS) and immediate subsystem dirs.
     required_dirs: set[str] = set()
+    two_level_roots = set(cfg.get("two_level_source_roots", ["Sources"]))
     if (repo_root / "docs/ui").is_dir():
         required_dirs.add("docs/ui/")
     for src_root in cfg["source_roots"]:
@@ -377,8 +457,7 @@ def check_tree_bidirectional_sync(
         for child in sorted(root_dir.iterdir()):
             if child.is_dir() and child.name not in ignored_dirs and not child.name.startswith("."):
                 required_dirs.add(f"{src_root}/{child.name}/")
-                # Also index 2nd-level subsystem directories under Sources/<Target>/<Subsystem>/
-                if src_root == "Sources":
+                if src_root in two_level_roots:
                     for sub in sorted(child.iterdir()):
                         if sub.is_dir() and sub.name not in ignored_dirs and not sub.name.startswith("."):
                             required_dirs.add(f"{src_root}/{child.name}/{sub.name}/")
@@ -408,9 +487,11 @@ def check_markdown_links_budgets_and_antilog(
             md_paths.append(repo_root / rel)
     md_paths.sort()
 
-    link_re = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
     fenced_code_res = [re.compile(pat) for pat in cfg["contracts_banned_fenced_patterns"]]
     banned_active_specs = cfg.get("banned_active_patterns", [])
+    normalized_banned_headings = [
+        (h, h.lstrip("#").strip().lower()) for h in cfg["contracts_banned_headings"]
+    ]
 
     for md_path in md_paths:
         rel = md_path.relative_to(repo_root).as_posix()
@@ -433,8 +514,9 @@ def check_markdown_links_budgets_and_antilog(
                 continue
             if in_fence:
                 continue
-            for match in link_re.finditer(line):
-                target = match.group(1)
+            clean_line = INLINE_CODE_RE.sub("", line)
+            for match in LINK_RE.finditer(clean_line):
+                target = match.group(1) or match.group(2)
                 if target.startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
                     continue
                 path_part = target.split("#", 1)[0].split("?", 1)[0]
@@ -451,7 +533,11 @@ def check_markdown_links_budgets_and_antilog(
         if not archive:
             for item in banned_active_specs:
                 pattern = item["pattern"] if isinstance(item, dict) else str(item)
-                reason = item.get("reason", "Banned stale claim found.") if isinstance(item, dict) else "Banned stale claim found."
+                reason = (
+                    item.get("reason", "Banned stale claim found.")
+                    if isinstance(item, dict)
+                    else "Banned stale claim found."
+                )
                 if re.search(pattern, text):
                     errors.append(f"`{rel}` matches banned active pattern `{pattern}`: {reason}")
 
@@ -471,7 +557,7 @@ def check_markdown_links_budgets_and_antilog(
                     f"`AGENTS.md` is {len(raw)} bytes (max {max_bytes}). Keep only contract pointers & irreducible judgment."
                 )
                 over_hard = True
-            if not over_hard:
+            if not over_hard and 0.0 < warn_ratio < 1.0:
                 if len(lines) >= int(max_lines * warn_ratio) or len(raw) >= int(max_bytes * warn_ratio):
                     pct = max(len(lines) / max_lines, len(raw) / max_bytes) * 100.0
                     warnings.append(
@@ -485,20 +571,20 @@ def check_markdown_links_budgets_and_antilog(
             max_line_bytes = int(cfg["progress_max_line_bytes"])
             warn_ratio = float(cfg["progress_warn_ratio"])
 
-            over_hard = False
+            over_size_hard = False
             if len(lines) > max_lines:
                 errors.append(
                     f"`docs/PROGRESS.md` has {len(lines)} lines (max {max_lines}). "
                     "Run Mode C cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
                     "fold them into 1 row in the Milestone Summary table (with archive link & `git show <sha>`), and keep latest 8 handoffs."
                 )
-                over_hard = True
+                over_size_hard = True
             if len(raw) > max_bytes:
                 errors.append(
                     f"`docs/PROGRESS.md` is {len(raw)} bytes (max {max_bytes}). "
                     "Run Mode C cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
                 )
-                over_hard = True
+                over_size_hard = True
             for idx, line in enumerate(lines, start=1):
                 line_bytes = len(line.encode("utf-8"))
                 if line_bytes > max_line_bytes:
@@ -506,9 +592,8 @@ def check_markdown_links_budgets_and_antilog(
                         f"`docs/PROGRESS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
                         "Split dense bullets or move detailed logs to `docs/tasks/` (active) or `docs/archive/` (completed)."
                     )
-                    over_hard = True
 
-            if not over_hard:
+            if not over_size_hard and 0.0 < warn_ratio < 1.0:
                 warn_lines = int(max_lines * warn_ratio)
                 warn_bytes = int(max_bytes * warn_ratio)
                 if len(lines) >= warn_lines or len(raw) >= warn_bytes:
@@ -521,6 +606,7 @@ def check_markdown_links_budgets_and_antilog(
         elif rel == "docs/INTERFACE_CONTRACTS.md":
             # No total line/byte cap (scales with system complexity); block changelogs, stuffed rows, copied code blocks.
             max_line_bytes = int(cfg["contracts_max_line_bytes"])
+            in_code_fence = False
             for idx, line in enumerate(lines, start=1):
                 line_bytes = len(line.encode("utf-8"))
                 if line_bytes > max_line_bytes:
@@ -528,27 +614,27 @@ def check_markdown_links_budgets_and_antilog(
                         f"`docs/INTERFACE_CONTRACTS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
                         "Never stuff multi-paragraph change logs onto one table row; use git commits."
                     )
-            for heading in cfg["contracts_banned_headings"]:
-                if heading in text:
-                    errors.append(
-                        f"`docs/INTERFACE_CONTRACTS.md` contains retired changelog marker `{heading}`. "
-                        "Record change history in git commits and update current clauses in place."
-                    )
-            in_code_fence = False
-            for idx, line in enumerate(lines, start=1):
                 trimmed = line.strip()
                 if trimmed.startswith("```") or trimmed.startswith("~~~"):
                     in_code_fence = not in_code_fence
                     continue
-                if not in_code_fence:
-                    continue
-                for regex in fenced_code_res:
-                    if regex.search(line):
-                        errors.append(
-                            f"`docs/INTERFACE_CONTRACTS.md:{idx}` copy-pastes source/DDL declaration (`{trimmed[:60]}`). "
-                            "Point to the authoritative source file in §1 instead of duplicating definitions."
-                        )
-                        break
+                if in_code_fence:
+                    for regex in fenced_code_res:
+                        if regex.search(line):
+                            errors.append(
+                                f"`docs/INTERFACE_CONTRACTS.md:{idx}` copy-pastes source/DDL declaration (`{trimmed[:60]}`). "
+                                "Point to the authoritative source file in §1 instead of duplicating definitions."
+                            )
+                            break
+                elif trimmed.startswith("#"):
+                    heading_text = trimmed.lstrip("#").strip().lower()
+                    for raw_banned, norm_banned in normalized_banned_headings:
+                        if norm_banned and norm_banned in heading_text:
+                            errors.append(
+                                f"`docs/INTERFACE_CONTRACTS.md:{idx}` contains retired changelog heading `{raw_banned}`. "
+                                "Record change history in git commits and update current clauses in place."
+                            )
+                            break
 
         elif rel.startswith("docs/adr/") and rel != "docs/adr/README.md" and not archive:
             max_adr_bytes = int(cfg["active_adr_max_bytes"])
@@ -566,7 +652,12 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = detect_repo_root(args.repo)
-    cfg = load_config(repo_root, args.config)
+    try:
+        cfg = load_config(repo_root, args.config)
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
     tracked = git_index_files(repo_root)
 
     errors: list[str] = []
