@@ -1,7 +1,7 @@
 # TREE — 全仓目录树、文档索引与模块边界契约
 
 > **当前现行最新版本**：**`{{VERSION}}`**（`main` 分支）  
-> **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引。
+> **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——无论任何任务场景，新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引；**`README.md` 不得重复维护逐文件清单**。
 > *(冷启动渲染提示：仅保留磁盘实际存在的路径，尚未创建的清单或目录行请先删除，待创建时补登；按需目录无文件时勿用裸目录反引号登记。)*
 
 ---
@@ -15,7 +15,7 @@
 | `docs/PROGRESS.md` | 现行 · 热启动 | 项目总览态、全部 Milestone 总览、当前活跃执行区与近 8 条交接（≤ 300 行守卫） |
 | `docs/TREE.md` | 现行 · 热启动 | 本文件：全仓目录结构、版本化文档索引与模块边界 |
 | `docs/INTERFACE_CONTRACTS.md` | 现行 · 热启动 | 冻结的跨进程/跨模块接口契约（源码索引，无抄码、无变更台账） |
-| `README.md` | 现行 · 按需 | 项目总览、架构图与快速开始 |
+| `README.md` | 现行 · 按需 | 项目总览、架构图与顶层导航（≤ 120 行 / ≤ 6 KiB，不充当逐文件清单） |
 | `docs/runbook/acceptance.md` | 现行 · 按需 | 可复用的构建、验证、排障与发布验收手册 |
 
 ### 1.2 产品规格（`docs/specs/` — 静态规划与验收真相源，每大版本 1 份）
@@ -31,24 +31,27 @@
 ### 1.4 活跃并行单项执行区（按需启用，仅登记具体文件）
 - 超大型多子项目并行或需重度过程记账时，按 `docs/tasks/<id>-<topic>.md` 扁平落盘（每项专记执行事实与流水账，不限体积），在 `docs/PROGRESS.md` 做 1 行汇总；**单项结项即原文迁入 `docs/archive/<id>-<topic>.md` 并同步更新本表**（当最后一个活跃文件迁走导致目录为空时，确保本文件无裸目录反引号残留）。
 
-### 1.5 调研与冷归档区（原文留痕、免体积上限、永不默认加载，仅登记具体文件）
-- 调研开源产品或技术专题时新建 `docs/product-research/vX.Y-<topic>-research.md`（或 `docs/research/<date>-<topic>.md`）并登记于此；
+### 1.5 调研、外部参考与冷归档区（原文留痕、免体积上限、永不默认加载，仅登记具体文件）
+- 外部拉取/归档的原始参考资料落盘至 `docs/references/<name>.md` 并登记于此；
+- 自研技术梳理、问答或开源竞品调研落盘至 `docs/research/<date>-<topic>.md`（或 `docs/product-research/vX.Y-<topic>-research.md`）并登记于此；
 - 已结项 Milestone 的完整执行记录或已完结的并行单项文档，**原文不压缩迁入 `docs/archive/<name>.md`** 并登记于此，随时核对事实且保持全仓 0 断链。
 
 ---
 
 ## 2. 仓库顶层、脚本与源码子系统索引
 
-最大目录深度约束（由 `scripts/check-docs-and-layout.py` 守卫）：
-- `docs/` 最大深度 **2 层**（`docs/<subdir>/<file>`）
+最大目录深度与受管子目录约束（由 `scripts/check-docs-and-layout.py` 守卫）：
+- `docs/` 最大深度 **2 层**（`docs/<subdir>/<file>`）；
+- `docs/` 一级目录仅允许 3 份热启动契约（`PROGRESS.md`、`TREE.md`、`INTERFACE_CONTRACTS.md`），其余文档必须落入受管子目录（`specs/`、`adr/`、`runbook/`、`research/`、`references/`、`product-research/`、`tasks/`、`archive/`、`ui/`）。
 
 | 路径 | 职责说明 |
 | :--- | :--- |
 | `.gitignore` | 拦截构建产物、临时文件、本地库与敏感配置 |
 | `CLAUDE.md` / `GEMINI.md` | 软链至 `AGENTS.md`，供多 Harness 自动发现 |
 | `{{MANIFEST_FILE}}` | 项目构建与依赖清单 |
-| `scripts/check-docs-and-layout.py` | 零依赖文档、链接、`TREE.md` 双向同步与目录卫生守卫 |
-| `scripts/install-git-hooks.sh` | 可选本机 `pre-commit` 钩子安装器 |
+| `scripts/check-docs-and-layout.py` | 零依赖文档、链接、`TREE.md` 双向同步、`README.md` 反清单与目录卫生守卫 |
+| `scripts/install-git-hooks.sh` | 可选本机 Git `pre-commit` 钩子安装器 |
+| `scripts/install-agent-hooks.sh` | 可选工作区 Agent `Stop` 钩子安装器（覆盖非提交回合，支持 Antigravity / Claude Code） |
 | `{{SRC_DIR}}/` | 核心业务源码（按子系统登记二级目录） |
 | `{{TESTS_DIR}}/` | 自动化单元、集成与架构守卫测试（脱敏样本放 `Fixtures/`） |
 

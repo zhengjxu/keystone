@@ -5,11 +5,12 @@ link integrity, directory hygiene, and anti-changelog / anti-bloat budgets.
 
 Usage:
     python3 scripts/check-docs-and-layout.py [--repo <path>] [--config <path>]
+    python3 scripts/check-docs-and-layout.py --hook {antigravity-stop,claude-stop} [--repo <path>]
 
 Optional per-repo overrides live in `<repo>/.docguard.json`.
 Exit codes:
-    0  All hard guards passed (soft warnings such as >= 80% budget may still be printed)
-    1  One or more hard guards failed
+    0  All hard guards passed (or hook mode handled gracefully with JSON stdout)
+    1  One or more hard guards failed (CLI mode)
     2  Invalid CLI invocation or missing explicit --config file
 """
 
@@ -94,6 +95,22 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "coverage",
     ],
     "docs_max_depth": 2,
+    "allowed_docs_root_files": ["PROGRESS.md", "TREE.md", "INTERFACE_CONTRACTS.md"],
+    "allowed_docs_subdirs": [
+        "specs",
+        "adr",
+        "runbook",
+        "research",
+        "references",
+        "product-research",
+        "tasks",
+        "archive",
+        "ui",
+    ],
+    "readme_warn_ratio": 0.8,
+    "readme_max_lines": 120,
+    "readme_max_bytes": 6144,
+    "readme_banned_link_prefixes": ["docs/references/", "docs/archive/"],
     "agents_warn_ratio": 0.8,
     "agents_max_lines": 100,
     "agents_max_bytes": 6144,
@@ -113,7 +130,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         r"^\s*class\s+[A-Z]\w*\s*\([^)]*\b(?:BaseModel|TypedDict)\b",
     ],
     "active_adr_max_bytes": 6144,
-    "archive_prefixes": ["docs/product-research/", "docs/research/", "docs/archive/"],
+    "archive_prefixes": ["docs/product-research/", "docs/research/", "docs/references/", "docs/archive/"],
     "archive_paths": [],
     "banned_active_patterns": [],
     "forbidden_tracked_suffixes": [
@@ -313,6 +330,9 @@ def check_layout_and_hygiene(
     env_exceptions = set(cfg.get("forbidden_env_exceptions", []))
     lock_exceptions = set(cfg["forbidden_lock_exceptions"])
     docs_max_depth = int(cfg["docs_max_depth"])
+    allowed_docs_root_files = set(cfg.get("allowed_docs_root_files", []))
+    allowed_docs_subdirs = set(cfg.get("allowed_docs_subdirs", []))
+    harness_dot_dirs = {".agents", ".claude", ".github"}
 
     all_paths = set(tracked)
     for entry in repo_root.iterdir():
@@ -334,7 +354,12 @@ def check_layout_and_hygiene(
                     f"Unexpected root file `{rel}`. Move docs under `docs/`, scripts under `scripts/`, "
                     "or allowlist intentional manifests in `.docguard.json` (`extra_allowed_root_files`)."
                 )
-        elif allowed_root_dirs and top not in allowed_root_dirs and top not in ignored_dirs:
+        elif (
+            allowed_root_dirs
+            and top not in allowed_root_dirs
+            and top not in ignored_dirs
+            and top not in harness_dot_dirs
+        ):
             errors.append(
                 f"Unexpected root directory `{top}` in `{rel}`. Update `docs/TREE.md` and `.docguard.json` if intentional."
             )
@@ -342,6 +367,19 @@ def check_layout_and_hygiene(
         if top == "docs" and len(parts) > docs_max_depth + 1:
             errors.append(
                 f"`docs/` max depth is {docs_max_depth} (`docs/<subdir>/<file>`): `{rel}` exceeds depth limit."
+            )
+        if top == "docs" and len(parts) == 2 and allowed_docs_root_files and parts[1] not in allowed_docs_root_files:
+            allowed_list = ", ".join(sorted(allowed_docs_root_files))
+            errors.append(
+                f"Unexpected file directly under `docs/`: `{rel}`. Only [{allowed_list}] may live in `docs/` root; "
+                "move other docs into a sanctioned `docs/<subdir>/` (e.g. `docs/references/` or `docs/research/`) "
+                "and register in `docs/TREE.md`."
+            )
+        if top == "docs" and len(parts) >= 3 and allowed_docs_subdirs and parts[1] not in allowed_docs_subdirs:
+            allowed_list = ", ".join(sorted(allowed_docs_subdirs))
+            errors.append(
+                f"Unexpected `docs/` subdirectory `{parts[1]}` in `{rel}`. "
+                f"Use one of [{allowed_list}] (or add intentional subdirs via `extra_allowed_docs_subdirs` in `.docguard.json`)."
             )
 
         if rel in tracked:
@@ -382,7 +420,7 @@ def check_tree_bidirectional_sync(
         for entry in repo_root.iterdir()
         if entry.is_dir() and entry.name not in ignored_dirs and not entry.name.startswith(".")
     }
-    top_dirs.update({"docs", "scripts", "Resources", *cfg["source_roots"]})
+    top_dirs.update({"docs", "scripts", "Resources", ".agents", ".claude", *cfg["source_roots"]})
     top_files = set(cfg["allowed_root_files"])
 
     indexed_paths: set[str] = set()
@@ -542,6 +580,60 @@ def check_markdown_links_budgets_and_antilog(
                     errors.append(f"`{rel}` matches banned active pattern `{pattern}`: {reason}")
 
         # 3. File-specific budgets & structural anti-changelog guards.
+        if rel == "README.md":
+            readme_max_lines = int(cfg.get("readme_max_lines", 0))
+            readme_max_bytes = int(cfg.get("readme_max_bytes", 0))
+            readme_warn_ratio = float(cfg.get("readme_warn_ratio", 0.8))
+            banned_prefixes = [
+                p if p.endswith("/") else p + "/" for p in cfg.get("readme_banned_link_prefixes", [])
+            ]
+            over_readme_hard = False
+            if readme_max_lines > 0 and len(lines) > readme_max_lines:
+                errors.append(
+                    f"`README.md` has {len(lines)} lines (max {readme_max_lines}). "
+                    "Keep `README.md` as a concise overview/navigation entry; register individual files in `docs/TREE.md`."
+                )
+                over_readme_hard = True
+            if readme_max_bytes > 0 and len(raw) > readme_max_bytes:
+                errors.append(
+                    f"`README.md` is {len(raw)} bytes (max {readme_max_bytes}). "
+                    "Do not turn `README.md` into a shadow file catalog; use `docs/TREE.md` as the single file index."
+                )
+                over_readme_hard = True
+            if not over_readme_hard and 0.0 < readme_warn_ratio < 1.0:
+                warn_hit_lines = readme_max_lines > 0 and len(lines) >= int(readme_max_lines * readme_warn_ratio)
+                warn_hit_bytes = readme_max_bytes > 0 and len(raw) >= int(readme_max_bytes * readme_warn_ratio)
+                if warn_hit_lines or warn_hit_bytes:
+                    ratios = []
+                    if readme_max_lines > 0:
+                        ratios.append(len(lines) / readme_max_lines)
+                    if readme_max_bytes > 0:
+                        ratios.append(len(raw) / readme_max_bytes)
+                    pct = max(ratios) * 100.0
+                    warnings.append(
+                        f"`README.md` is at {pct:.0f}% of budget ({len(lines)}/{readme_max_lines} lines, {len(raw)}/{readme_max_bytes} B). "
+                        "Keep per-file catalogs in `docs/TREE.md` rather than duplicating them in `README.md`."
+                    )
+            if banned_prefixes:
+                in_fence_rm = False
+                for idx, line in enumerate(lines, start=1):
+                    trimmed = line.strip()
+                    if trimmed.startswith("```") or trimmed.startswith("~~~"):
+                        in_fence_rm = not in_fence_rm
+                        continue
+                    if in_fence_rm:
+                        continue
+                    clean_line = INLINE_CODE_RE.sub("", line)
+                    for match in LINK_RE.finditer(clean_line):
+                        target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0].lstrip("./")
+                        for prefix in banned_prefixes:
+                            if target.startswith(prefix):
+                                errors.append(
+                                    f"`README.md:{idx}` links directly to `{target}` under banned catalog prefix `{prefix}`. "
+                                    "Register individual docs in `docs/TREE.md` and link `README.md` to `docs/TREE.md` instead."
+                                )
+                                break
+
         if rel == "AGENTS.md":
             max_lines = int(cfg["agents_max_lines"])
             max_bytes = int(cfg["agents_max_bytes"])
@@ -645,11 +737,101 @@ def check_markdown_links_budgets_and_antilog(
                 )
 
 
+def run_all_checks(repo_root: Path, cfg: dict[str, Any]) -> tuple[list[str], list[str]]:
+    tracked = git_index_files(repo_root)
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    check_harness_symlinks(repo_root, cfg, errors)
+    check_layout_and_hygiene(repo_root, cfg, tracked, errors)
+    check_tree_bidirectional_sync(repo_root, cfg, errors)
+    check_markdown_links_budgets_and_antilog(repo_root, cfg, errors, warnings)
+    return errors, warnings
+
+
+def _read_hook_stdin() -> dict[str, Any]:
+    if sys.stdin.isatty():
+        return {}
+    raw = sys.stdin.read().strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def run_hook_mode(hook_kind: str, explicit_repo: str | None, explicit_config: str | None) -> int:
+    payload = _read_hook_stdin()
+    if os.environ.get("SKIP_DOC_GUARDS") == "1":
+        print("{}")
+        return 0
+
+    if hook_kind == "antigravity-stop":
+        if payload.get("continuationActive"):
+            print("{}")
+            return 0
+        reason = payload.get("terminationReason")
+        if reason and reason != "NO_TOOL_CALL":
+            print("{}")
+            return 0
+    elif hook_kind == "claude-stop":
+        if payload.get("stop_hook_active"):
+            print("{}")
+            return 0
+
+    repo_hint = explicit_repo
+    if not repo_hint:
+        cwd_hint = payload.get("cwd")
+        if isinstance(cwd_hint, str) and cwd_hint:
+            repo_hint = cwd_hint
+        else:
+            ws = payload.get("workspacePaths")
+            if isinstance(ws, list) and ws and isinstance(ws[0], str):
+                repo_hint = ws[0]
+
+    repo_root = detect_repo_root(repo_hint)
+    try:
+        cfg = load_config(repo_root, explicit_config)
+    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        msg = f"Repo contracts guard config error: {exc}"
+        decision = "continue" if hook_kind == "antigravity-stop" else "block"
+        print(json.dumps({"decision": decision, "reason": msg}, ensure_ascii=False))
+        return 0
+
+    errors, _warnings = run_all_checks(repo_root, cfg)
+    if not errors:
+        print("{}")
+        return 0
+
+    max_shown = 10
+    listed = "\n".join(f"{i}. {err}" for i, err in enumerate(errors[:max_shown], start=1))
+    extra = f"\n... and {len(errors) - max_shown} more violation(s)." if len(errors) > max_shown else ""
+    reason_text = (
+        f"Repo contracts guard failed with {len(errors)} violation(s). "
+        "All task types (code, docs, research, config) must follow repo layout & TREE.md single-index contracts. "
+        f"Fix these violations and re-run `python3 scripts/check-docs-and-layout.py` before finishing:\n{listed}{extra}"
+    )
+    decision = "continue" if hook_kind == "antigravity-stop" else "block"
+    print(json.dumps({"decision": decision, "reason": reason_text}, ensure_ascii=False))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check repo contracts, TREE.md sync, links, and anti-bloat budgets.")
     parser.add_argument("--repo", default=None, help="Repository root path (default: auto-detect)")
     parser.add_argument("--config", default=None, help="Path to optional .docguard.json override")
+    parser.add_argument(
+        "--hook",
+        choices=["antigravity-stop", "claude-stop"],
+        default=None,
+        help="Run as an Agent Stop hook (reads JSON on stdin and emits strict JSON decision on stdout)",
+    )
     args = parser.parse_args()
+
+    if args.hook:
+        return run_hook_mode(args.hook, args.repo, args.config)
 
     repo_root = detect_repo_root(args.repo)
     try:
@@ -658,15 +840,7 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    tracked = git_index_files(repo_root)
-
-    errors: list[str] = []
-    warnings: list[str] = []
-
-    check_harness_symlinks(repo_root, cfg, errors)
-    check_layout_and_hygiene(repo_root, cfg, tracked, errors)
-    check_tree_bidirectional_sync(repo_root, cfg, errors)
-    check_markdown_links_budgets_and_antilog(repo_root, cfg, errors, warnings)
+    errors, warnings = run_all_checks(repo_root, cfg)
 
     for w in warnings:
         print(f"WARN: {w}", file=sys.stderr)

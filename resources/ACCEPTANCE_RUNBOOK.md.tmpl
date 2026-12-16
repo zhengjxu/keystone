@@ -16,15 +16,19 @@ python3 scripts/check-docs-and-layout.py
 
 ---
 
-## 2. 可选本机提交前钩子
+## 2. 可选提交前与 Agent 运行期钩子
 
 ```bash
-# 安装 pre-commit 钩子（提交前自动拦截文档断链、流水账与 TREE.md 漏更新）
+# 安装 Git pre-commit 钩子（提交前自动拦截文档断链、流水账与 TREE.md 漏更新）
 ./scripts/install-git-hooks.sh
+
+# 安装工作区 Agent Stop 钩子（Antigravity / Claude Code 非提交回合结束前也自动拦截偏离）
+./scripts/install-agent-hooks.sh --target all
 
 # 应急单次跳过 / 随时卸载
 SKIP_DOC_GUARDS=1 git commit -m "wip: ..."
 ./scripts/install-git-hooks.sh --uninstall
+./scripts/install-agent-hooks.sh --uninstall
 ```
 
 ---

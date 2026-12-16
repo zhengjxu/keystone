@@ -8,19 +8,19 @@
 3. [docs/INTERFACE_CONTRACTS.md](docs/INTERFACE_CONTRACTS.md) — 现行跨进程/模块接口契约（不记变更台账）。
 4. [docs/adr/README.md](docs/adr/README.md) — 编号架构决策记录（修改核心机制前必读防回退）。
 5. 静态规格与手册：[{{VERSION}} 产品规格](docs/specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md)（含 Milestone/Step 与 DoD，非需求/计划变更不动）· [验收手册](docs/runbook/acceptance.md)。
-   - *冷归档与按需区*：`docs/archive/`、`docs/product-research/`、`docs/research/`（及历史 Spec）永不默认加载，仅核查历史事实或回溯决策时按需查阅；超大型多线并行单项位于 `docs/tasks/`。
+   - *冷归档与按需区*：`docs/references/`（外部参考原件）、`docs/research/`（自研调研笔记）、`docs/product-research/`、`docs/archive/`（及历史 Spec）永不默认加载，仅核查历史事实或回溯决策时按需查阅；超大型多线并行单项位于 `docs/tasks/`。
 
 ## 2. 自动化门禁（机械守卫优先于文字记忆）
-- 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`；项目构建/测试：`{{VERIFY_CMD}}`；可选提交钩子：`./scripts/install-git-hooks.sh`。
-- 根目录整洁、目录深度、`TREE.md` 双向同步、0 断链、反流水账与看板预算已由守卫脚本机械拦截；代码架构与安全边界同步落入项目原生单测。
+- 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`；项目构建/测试：`{{VERIFY_CMD}}`；可选钩子：`./scripts/install-git-hooks.sh`（提交前）· `./scripts/install-agent-hooks.sh`（会话结束前 `Stop` 拦截）。
+- 根目录与 `docs/` 目录白名单、`README.md` 反清单化预算、`TREE.md` 双向同步、0 断链、反流水账与看板预算已由守卫脚本机械拦截；代码架构与安全边界同步落入项目原生单测。
 
 ## 3. 自动化无法替代的工程判断与经验沉淀
-- **契约与 ADR 先行**：改跨进程协议、Schema、目录或核心接口前，先就地更新 `INTERFACE_CONTRACTS.md` / `TREE.md`；重大折衷与否决方案先落 `docs/adr/NNNN-*.md`。
+- **全场景契约与单一索引红线**：**无论任何任务场景（代码开发、调研分析、外部文档拉取归档、笔记梳理或配置调整），均无例外遵守全仓契约**——改协议、Schema、目录或核心接口前先就地更新 `INTERFACE_CONTRACTS.md` / `TREE.md`；新增或迁移任何文档严禁平铺在 `docs/` 一级目录或自造野目录（外部参考原件入 `docs/references/`，自研调研笔记入 `docs/research/`），统一在 `docs/TREE.md` 登记；**`README.md` 仅作顶层总览导航，严禁充当逐文件清单**；重大折衷与否决方案先落 `docs/adr/NNNN-*.md`。
 - **小步串行与先核 Spec**：大任务拆小步串行推进，派活带可执行 DoD；验收必须先逐条核对 Spec 功能达成与强断言测试覆盖，再看测试绿灯与截图。
 - **同类通查与三层防复发沉淀**：指出一处遗漏立即通查同类；纠错或踩坑按三层闭环——**① 改类型/结构 → ② 补守卫测试与脱敏夹具（报错写清改法）→ ③ 必须落文字时精准分流（外部事实/决策/规格/排障入 Contract/ADR/Spec/Runbook ＞ 跨仓判断才入本文件 ＞ 过程细节入热区并结项冷归档至 `docs/archive/` 与 Git）**。
 - **项目特有红线（可选）**：（填写本项目无法机械化的安全、数据或审批红线；无则删除本行）
 
 ## 4. 会话结束前交接
-1. 按任务粒度做原子 `git commit`（先提交代码/守卫拿到真实短 SHA，再更新看板，禁留 `见提交` 占位符）；
-2. 运行 `python3 scripts/check-docs-and-layout.py` 与 `{{VERIFY_CMD}}` 确保 0 error / 0 warning；
+1. **无论本次是否执行 `git commit`**，只要改动了任何文档、目录、`README.md` 或脚本，结束回复前必须运行 `python3 scripts/check-docs-and-layout.py`（代码改动同时跑 `{{VERIFY_CMD}}`）确保 0 error / 0 warning；
+2. 按任务粒度做原子 `git commit`（先提交代码/守卫拿到真实短 SHA，再更新看板，禁留 `见提交` 占位符）；
 3. 更新 [docs/PROGRESS.md](docs/PROGRESS.md)：未验证不标 `DONE`；Milestone 或 `docs/tasks/` 单项结项时立即**原文冷归档至 `docs/archive/`**、同步 `docs/TREE.md` 并在 `PROGRESS.md` 折叠为 1 行。

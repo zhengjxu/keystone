@@ -20,14 +20,16 @@
 
 | 文档 / 范围 | 默认机械规则 | 设计原因 |
 | :--- | :--- | :--- |
-| `AGENTS.md` | **80% 温和提醒**（`≥ 80` 行或 `≥ 4,915` B）；**100% 硬拦截**（`> 100` 行或 `> 6,144` B） | 每次会话默认全量注入；照顾中文 UTF-8 字节余量，保留全部契约指路 + 4 条通用基线 + 项目特有红线 |
+| `README.md` | **80% 温和提醒**；**100% 硬拦截**（默认 `> 120` 行或 `> 6,144` B）；禁止直链 `docs/references/`、`docs/archive/` 下的单文件 | 防止 `README.md` 演变成重复维护的影子 `TREE.md` |
+| `AGENTS.md` | **80% 温和提醒**（`≥ 80` 行或 `≥ 4,915` B）；**100% 硬拦截**（`> 100` 行或 `> 6,144` B） | 每次会话默认全量注入；照顾中文 UTF-8 字节余量，保留全部契约指路 + 全场景 4 条通用基线 + 项目特有红线 |
 | `docs/PROGRESS.md` | **80% 温和提醒**（`≥ 240` 行或 `≥ 13,107` B）；**100% 硬拦截**（`> 300` 行或 `> 16,384` B）；单行 `≤ 600` B | 保留项目总览、全部 Milestone 总览态、活跃执行区与近 8 条交接；满 80% 提醒走 Mode C 将已结项详单冷归档至 `docs/archive/` |
 | `docs/INTERFACE_CONTRACTS.md` | **不限制总行数/总字节**；单行 `≤ 600` B；禁止 `#` 标题含 `接口变更台账`/`Change Ledger`/`Changelog`；禁止围栏内抄写源码/DDL 声明 | 随系统接口规模自然增长，同时机械堵死流水账与过时抄码 |
 | `docs/TREE.md` | **不限制总行数/总字节**；强制与磁盘文件/子系统目录双向同步（支持中文/Unicode 文件名） | 全仓唯一权威索引，冷热迁移双向零漂移 |
 | `docs/tasks/*.md`（档位 2 按需启用） | **不限制体积**（专记并行单项/topic 过程与事实核对）；受 `docs/` 2 层深度与 `TREE.md` 同步守卫 | 放开单篇活跃记账自由度，结项时原文迁入 `docs/archive/` 即可 |
 | 现行 ADR（`docs/adr/*.md`，不含 `README.md` 与已取代旧篇） | 单篇 `≤ 6,144` UTF-8 字节（仅按头部显式状态行判定 `Superseded`/已被取代） | 倒逼每篇 ADR 聚焦「背景 / 决策 / 否决方案 / 后果与约束」，不写迭代流水 |
-| 冷归档区（`docs/archive/`、`docs/product-research/`、`docs/research/`、归档 `docs/specs/`、`Superseded`/已被取代 ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链与 `TREE.md` 同步** | 随时原样核对历史事实与调研依据，且永不默认挤占热区上下文 |
-| 仓库卫生 | `docs/` 最大深度 `≤ 2`；根目录文件白名单；`CLAUDE.md`/`GEMINI.md` 软链指向 `AGENTS.md`；禁跟踪 `*.sqlite*`/`*.db`/`*.sock`/`*.tmp`/`*.log`/非包管理 `*.lock`/`.DS_Store`/`.env` 及除示例模板外的 `.env.*` | 从源头机械拦截仓腐化 |
+| 冷归档区（`docs/archive/`、`docs/references/`、`docs/product-research/`、`docs/research/`、归档 `docs/specs/`、`Superseded`/已被取代 ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链与 `TREE.md` 同步** | 随时原样核对历史事实与外部原件，且永不默认挤占热区上下文 |
+| 仓库卫生 | `docs/` 最大深度 `≤ 2`；`docs/` 一级目录文件白名单（默认仅 `PROGRESS.md`/`TREE.md`/`INTERFACE_CONTRACTS.md`）与子目录白名单；根目录文件白名单；`CLAUDE.md`/`GEMINI.md` 软链指向 `AGENTS.md`；禁跟踪 `*.sqlite*`/`*.db`/`*.sock`/`*.tmp`/`*.log`/非包管理 `*.lock`/`.DS_Store`/`.env` 及除示例模板外的 `.env.*` | 从源头机械拦截目录野生长与仓腐化 |
+| 运行期钩子（可选） | `install-agent-hooks.sh` 安装 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）`Stop` 钩子，调用 `--hook antigravity-stop\|claude-stop` | 拦截**不执行 `git commit`** 的日常会话偏离，写错当场打回，消灭破窗效应 |
 
 ### `.docguard.json` 常用覆盖键速查（放在仓库根目录并登记进 `docs/TREE.md`）
 
@@ -37,6 +39,8 @@
 | :--- | :--- | :--- |
 | `require_harness_symlinks` | `bool` | Windows 或单 Harness 仓设为 `false`（仍会校验 `AGENTS.md` 存在） |
 | `extra_allowed_root_files` / `allowed_root_dirs` | `string[]` | 放行额外根配置文件（如 `vitest.config.ts`）或锁定顶层目录白名单 |
+| `allowed_docs_root_files` / `extra_allowed_docs_subdirs` | `string[]` | 限制 `docs/` 第一层文件与受管子目录白名单（设 `[]` 可显式关闭） |
+| `readme_max_lines` / `readme_max_bytes` / `readme_banned_link_prefixes` | `int` / `string[]` | 调整 `README.md` 反清单化预算与禁止直链的冷归档目录前缀（设 `0` / `[]` 关闭） |
 | `source_roots` / `two_level_source_roots` | `string[]` | 配置需登记进 `TREE.md` 的源码根与二级子系统目录（默认仅 `["Sources"]` 检二级） |
 | `extra_ignored_dir_names` | `string[]` | 额外跳过目录（如 `.cache`、`vendor`） |
 | `archive_prefixes` / `archive_paths` | `string[]` | 扩充免体积限制的冷归档目录或单文件 |
@@ -71,7 +75,8 @@
 
 | 文件 | 必须保留/补齐的基线要素 | 常见漏项 |
 | :--- | :--- | :--- |
-| `AGENTS.md` + 软链 | ① `CLAUDE.md`/`GEMINI.md -> AGENTS.md` 软链；② 全部现行契约与 Spec 指路（注明冷归档区永不默认加载）；③ 4 条通用工程判断（契约与 ADR 先行、**小步串行与先核 Spec 再看绿灯/截图**、**同类通查**、三层防复发沉淀）；④ **保留该仓特有的不可机械化业务/安全红线** | 只留项目红线，漏掉「先核 Spec 再看绿灯」或「同类通查」 |
+| `AGENTS.md` + 软链 | ① `CLAUDE.md`/`GEMINI.md -> AGENTS.md` 软链；② 全部现行契约与 Spec 指路（注明冷归档区永不默认加载）；③ 全场景 4 条通用工程判断（**无论任何任务场景均遵守目录与单一索引红线**、**小步串行与先核 Spec 再看绿灯/截图**、**同类通查**、三层防复发沉淀）；④ 无论是否 `git commit` 交付前均跑守卫；⑤ **保留该仓特有的不可机械化业务/安全红线** | 只留项目红线，漏掉「全场景遵守」「非提交也跑守卫」或「先核 Spec 再看绿灯」 |
+| `README.md` | 顶层项目简介、导航链接与快速验证命令，含防清单化注释，不重复列举逐个文档 | 膨胀成影子 `TREE.md`，与 `docs/TREE.md` 长期漂移 |
 | `docs/TREE.md` | 当前版本号、静/热/冷分层索引、`docs/tasks/`（若有）与 `docs/archive/` 归档表、模块边界表 | 漏登 `.docguard.json`、测试夹具，或按需空目录误留裸反引号 |
 | `docs/PROGRESS.md` | 项目总览态、**全部 Milestone 总览表**（含归档链接与真实短 SHA）、活跃执行区、近 8 条滚动交接、无损历史指针（`git show <sha>`） | 留下「见提交」/「TBD」占位符、删掉已完成 Milestone 总览行或单行超 600 B |
 | `docs/INTERFACE_CONTRACTS.md` | §1 权威源码映射表、跨进程协议/错误码、外部宿主怪癖；无抄码块、无变更台账标题 | 仍残留旧接口变更台账标题或围栏代码定义 |
