@@ -1,55 +1,66 @@
-# TREE — 全仓目录树、文档索引与模块边界契约
+# TREE — 全仓索引地图、渐进披露入口与模块边界契约
 
 > **当前现行最新版本**：**`{{VERSION}}`**（`main` 分支）  
-> **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——无论任何任务场景，新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引；**`README.md` 不得重复维护逐文件清单**。
-> *(冷启动渲染提示：仅保留磁盘实际存在的路径，尚未创建的清单或目录行请先删除，待创建时补登；按需目录无文件时勿用裸目录反引号登记。)*
+> **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——无论任何任务场景，新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引；**`README.md` 不得重复维护逐文件清单**。  
+> **渐进式披露索引规范**：本文件即仓库版 `llms.txt`——从热到冷分区排布，**每条摘要必须写清“何时该读 / 核心结论或边界”**，让 Agent 扫表即定位、按需加载全文。  
+> *(冷启动渲染提示：仅保留磁盘实际存在的路径，尚未创建的可选文件或目录行请先删除，待创建时补登；按需目录无文件时勿用裸目录反引号登记。)*
 
 ---
 
-## 1. 文档权威索引（按静 / 热 / 冷分层，`docs/` 最大深度 2 层）
+## 1. 文档权威索引（由热到冷分层，`docs/` 最大深度 2 层）
 
-### 1.1 热区开发契约与手册（前 4 项为新会话默认热启动入口，`README`/`runbook` 按需查阅）
-| 路径 | 状态 | 职责说明 |
+### 1.1 L0 必读与 L1 驾驶舱 / 索引地图（先看此处建立全景与检索路线）
+| 路径 | 状态 | 何时阅读 / 核心职责（检索导向一句话摘要） |
 | :--- | :---: | :--- |
-| `AGENTS.md` | 现行 · 热启动 | 跨 Harness 统一开发入口（`CLAUDE.md`、`GEMINI.md` 软链至此，≤ 100 行 / ≤ 6 KiB） |
-| `docs/PROGRESS.md` | 现行 · 热启动 | 项目总览态、全部 Milestone 总览、当前活跃执行区与近 8 条交接（≤ 300 行守卫） |
-| `docs/TREE.md` | 现行 · 热启动 | 本文件：全仓目录结构、版本化文档索引与模块边界 |
-| `docs/INTERFACE_CONTRACTS.md` | 现行 · 热启动 | 冻结的跨进程/跨模块接口契约（源码索引，无抄码、无变更台账） |
-| `README.md` | 现行 · 按需 | 项目总览、架构图与顶层导航（≤ 120 行 / ≤ 6 KiB，不充当逐文件清单） |
-| `docs/runbook/acceptance.md` | 现行 · 按需 | 可复用的构建、验证、排障与发布验收手册 |
+| `AGENTS.md` | L0 · 必读 | 每次会话必读：执行手册、门禁命令、工程红线与渐进披露路由（`CLAUDE.md`/`GEMINI.md` 软链至此，≤ 150 行 / ≤ 10 KiB） |
+| `docs/CORE.md` | L0 · 必读 | 每次会话必读（按需建置）：项目宪章——使命愿景、核心原则、价值观取舍与明确长期非目标（≤ 100 行 / ≤ 6 KiB） |
+| `docs/PROGRESS.md` | L1 · 驾驶舱 | 接手任务或人工监工先看：顶部速览 AI 在干啥 / 等人工介入项 + 全局里程碑 + 活跃区 + 近 8 条交接（≤ 300 行 / ≤ 16 KiB） |
+| `docs/TREE.md` | L1 · 总索引 | 找具体文档、源码模块或历史归档前先扫本表（双向校验零漂移） |
+| `docs/IDEAS.md` | L1 · 专题索引 | 记录或评审瞬时想法、非当前范围遗留点前先扫本表（`inbox` 人机可录，`go/parked/killed` 由人拍板） |
+| `docs/adr/README.md` | L1 · 专题索引 | 做架构取舍或质疑既有方案前先扫本表，再打开命中的 `docs/adr/NNNN-*.md`（只追加不改写） |
 
-### 1.2 产品规格（`docs/specs/` — 静态规划与验收真相源，每大版本 1 份）
-| 路径 | 版本与状态 | 职责说明 |
+### 1.2 L2 按需现行契约、架构、规格与运维手册（命中场景再读全文）
+| 路径 | 状态 | 何时阅读 / 核心职责（检索导向一句话摘要） |
 | :--- | :---: | :--- |
-| `docs/specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md` | **现行最新 · `{{VERSION}}`** | 产品目标、功能规格、Milestone/Step 蓝图与 DoD（非需求/计划变更不动） |
+| `docs/INTERFACE_CONTRACTS.md` | 现行 · 改接口必读 | 修改跨进程协议、RPC、Schema 或外部宿主边界前必读（权威源码索引，无抄码、无变更台账） |
+| `docs/ARCHITECTURE.md` | 现行 · 动架构时读 | 调整子系统划分、数据流或部署拓扑时读：纯技术架构蓝图与演进路线（不混入愿景价值观） |
+| `docs/specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md` | 现行基线 · `{{VERSION}}` | 开发或验收核心功能时必读：基线产品规格、Milestone/Step 蓝图与全量 DoD（非大版本/合并需求不动） |
+| `docs/runbook/acceptance.md` | 现行 · Ops | 执行本地构建、测试、发布预检或排障时读（复杂仓可按主题拆多篇运维/发版手册） |
+| `README.md` | 现行 · 对外总览 | 外部用户快速了解项目与验证命令（≤ 120 行 / ≤ 6 KiB，不充当逐文件清单） |
 
-### 1.3 架构决策记录（`docs/adr/` — 现行单篇 ≤ 6 KiB）
-| 路径 | 状态 | 决策主题 |
+### 1.3 活跃并行单项与 AI 自主运行笔记（按需启用，仅登记实际文件）
+- 多线并行、疑难 Bug 排查或 AI 全自主运行时，按 `docs/tasks/<id>-<topic>.md` 扁平落盘（顶部锚定对应 Spec，每完一小步实时刷新思路/改动/进度），在 `docs/PROGRESS.md` 顶部驾驶舱同步状态；**结项即走 Mode C-1 原文迁入 `docs/archive/<id>-<topic>.md` 并更新本表与全仓入链**（按需目录尚无文件时勿写入裸目录反引号）。
+<!-- 启用首个活跃任务时展开以下表格：
+| 路径 | 状态 | 何时阅读 / 关联 Spec 与当前断点 |
 | :--- | :---: | :--- |
-| `docs/adr/README.md` | 现行 | ADR 决策索引与新增模板 |
+| `docs/tasks/<id>-<topic>.md` | 活跃 | （写清关联 Spec、解决的问题与当前进度） |
+-->
 
-### 1.4 活跃并行单项执行区（按需启用，仅登记具体文件）
-- 超大型多子项目并行或需重度过程记账时，按 `docs/tasks/<id>-<topic>.md` 扁平落盘（每项专记执行事实与流水账，不限体积），在 `docs/PROGRESS.md` 做 1 行汇总；**单项结项即原文迁入 `docs/archive/<id>-<topic>.md` 并同步更新本表**（当最后一个活跃文件迁走导致目录为空时，确保本文件无裸目录反引号残留）。
-
-### 1.5 调研、外部参考与冷归档区（原文留痕、免体积上限、永不默认加载，仅登记具体文件）
-- 外部拉取/归档的原始参考资料落盘至 `docs/references/<name>.md` 并登记于此；
-- 自研技术梳理、问答或开源竞品调研落盘至 `docs/research/<date>-<topic>.md`（或 `docs/product-research/vX.Y-<topic>-research.md`）并登记于此；
-- 已结项 Milestone 的完整执行记录或已完结的并行单项文档，**原文不压缩迁入 `docs/archive/<name>.md`** 并登记于此，随时核对事实且保持全仓 0 断链。
+### 1.4 调研与无损冷归档区（永不默认加载，仅回溯核查时按索引查阅）
+- **调研与外部参考**：竞品对比、技术/业务调研与外部原件统一落盘于 `docs/research/<date>-<topic>.md`（在表格状态列用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分；旧仓已有的 `product-research/`、`references/` 保持兼容）。
+- **无损冷归档（物理扁平第 2 层保 0 断链，索引按标签分类）**：
+  - 已合入基线的历史增量 Spec（标 `[已合入 vX.Y · Spec]`）与已结项执行/排查详单（标 `[已结项 · Task]`）统一原文迁入 `docs/archive/<file>.md` 并登记于此，豁免体积上限且强检 0 断链。
+<!-- 启用首份调研或归档时展开以下表格：
+| 路径 | 状态 | 摘要（核心结论或归档范围） |
+| :--- | :---: | :--- |
+| `docs/research/<date>-<topic>.md` | `[技术调研]` | （写清调研结论与关联 IDEA/ADR） |
+| `docs/archive/<file>.md` | `[已结项 · Task]` | （写清结项范围与验证结论） |
+-->
 
 ---
 
 ## 2. 仓库顶层、脚本与源码子系统索引
 
-最大目录深度与受管子目录约束（由 `scripts/check-docs-and-layout.py` 守卫）：
-- `docs/` 最大深度 **2 层**（`docs/<subdir>/<file>`）；
-- `docs/` 一级目录仅允许 3 份热启动契约（`PROGRESS.md`、`TREE.md`、`INTERFACE_CONTRACTS.md`），其余文档必须落入受管子目录（`specs/`、`adr/`、`runbook/`、`research/`、`references/`、`product-research/`、`tasks/`、`archive/`、`ui/`）。
+最大目录深度与受管目录约束（由 `scripts/check-docs-and-layout.py` 守卫）：
+- `docs/` 最大深度 **2 层**（`docs/<subdir>/<file>`），路径禁含空格；
+- `docs/` 一级目录仅允许受管核心文档（`PROGRESS.md`、`TREE.md`、`INTERFACE_CONTRACTS.md`、`CORE.md`、`ARCHITECTURE.md`、`IDEAS.md`），其余文档必须落入受管子目录（`specs/`、`adr/`、`runbook/`、`research/`、`tasks/`、`archive/`、`ui/`，兼容旧仓 `product-research/`、`references/`）。
 
 | 路径 | 职责说明 |
 | :--- | :--- |
 | `.gitignore` | 拦截构建产物、临时文件、本地库与敏感配置 |
 | `CLAUDE.md` / `GEMINI.md` | 软链至 `AGENTS.md`，供多 Harness 自动发现 |
 | `{{MANIFEST_FILE}}` | 项目构建与依赖清单 |
-| `scripts/check-docs-and-layout.py` | 零依赖文档、链接、`TREE.md` 双向同步、`README.md` 反清单与目录卫生守卫 |
+| `scripts/check-docs-and-layout.py` | 零依赖文档、链接、`TREE.md` 双向同步、预算与活跃 Spec 合并提醒守卫 |
 | `scripts/install-git-hooks.sh` | 可选本机 Git `pre-commit` 钩子安装器 |
 | `scripts/install-agent-hooks.sh` | 可选工作区 Agent `Stop` 钩子安装器（覆盖非提交回合，支持 Antigravity / Claude Code） |
 | `{{SRC_DIR}}/` | 核心业务源码（按子系统登记二级目录） |

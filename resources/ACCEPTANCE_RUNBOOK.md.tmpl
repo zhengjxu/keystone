@@ -1,6 +1,6 @@
-# 构建、验证与发布验收手册（Acceptance Runbook）
+# 构建、验证与发布验收手册（Acceptance & Ops Runbook）
 
-> **用途**：沉淀可复用的本地 CI、发布前预检、真机/环境验收与常见排障命令。只保留**可重复执行的步骤与排障经验**，不把一次性历史验收日志堆积在本文件（一次性历史验收日志与执行快照归档至 `docs/archive/` 与 Git Commit）。
+> **用途**：沉淀可复用的本地 CI、发布前预检、真机/环境验收、监控与常见排障命令（对应 Ops；复杂项目可在 `docs/runbook/` 下按主题拆多篇，如 `deploy.md`、`monitoring.md`）。只保留**可重复执行的 SOP 与排障经验**，严禁堆积一次性历史验收流水（一次性验收快照归档至 `docs/archive/` 与 Git Commit）。
 
 ---
 
@@ -35,8 +35,9 @@ SKIP_DOC_GUARDS=1 git commit -m "wip: ..."
 
 ## 3. 发布前核验清单
 - [ ] 全量测试与编译门禁 0 error / 0 warning；
-- [ ] 对照现行 [产品规格](../specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md) DoD 逐条核验功能达成；
-- [ ] [PROGRESS.md](../PROGRESS.md) 已更新 verified 状态与真实提交号。
+- [ ] 对照现行 [基线产品规格](../specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md) 及全部活跃增量专项 Spec 的 DoD 逐条核验功能达成；
+- [ ] 若为大版本封板或活跃 Spec `> 4` 份，确认已完成 **Mode C-2**（增量 Spec 合入基线并原文迁 `docs/archive/`）；
+- [ ] 完成 6 类全状态面收口：[PROGRESS.md](../PROGRESS.md) 驾驶舱与真实短 SHA、活跃 `docs/tasks/`、`docs/IDEAS.md`、Spec 状态标、`docs/adr/README.md` 与 `docs/TREE.md` 状态列。
 
 ---
 

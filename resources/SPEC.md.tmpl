@@ -1,21 +1,21 @@
-# {{PROJECT_NAME}} {{VERSION}} 产品规格（Spec）
+# {{PROJECT_NAME}} {{VERSION}} 基线产品规格（Spec）
 
-> **文档状态**：`[现行最新 · {{VERSION}}]`  
-> **契约边界**：定稿后作为静态产品契约与规划真相源（Source of Truth），**除非需求或计划变更否则不动**；施工过程打勾与执行事实记在热区（`docs/PROGRESS.md` 或 `docs/tasks/`），结项后原文冷归档至 `docs/archive/`。  
-> **权威索引**：[全仓目录与索引](../TREE.md) · [进度总览](../PROGRESS.md) · [接口契约](../INTERFACE_CONTRACTS.md) · [ADR 索引](../adr/README.md) · [验收手册](../runbook/acceptance.md)
+> **文档状态**：`[现行基线 · {{VERSION}}]`  
+> **契约边界**：本文件为当前大版本的静态基线产品契约与全量验收真相源（Source of Truth），**非大版本演进或 Mode C-2 合并需求不动**；上线后的小 Feature / 架构微调 / 复杂故障语义修复优先新建 50~120 行增量专项 Spec（见 `DELTA_SPEC.md.tmpl`），达合并门槛后再经 Mode C-2 合入本基线；施工过程打勾与执行事实记在热区（`docs/PROGRESS.md` 或 `docs/tasks/`），结项后将**执行详单**原文冷归档至 `docs/archive/`。  
+> **权威索引**：[全仓目录与索引](../TREE.md) · [进度驾驶舱](../PROGRESS.md) · [接口契约](../INTERFACE_CONTRACTS.md) · [ADR 索引](../adr/README.md) · [验收手册](../runbook/acceptance.md)
 
 ---
 
 ## 1. 产品目标、非目标与核心红线
 
-### 1.1 产品目标
-1. （列出本版本要解决的核心用户痛点与目标场景）
+### 1.1 本版本产品目标
+1. （列出本大版本要解决的核心用户痛点与目标场景；长期使命愿景与项目价值观统一见 `docs/CORE.md`）
 
-### 1.2 明确非目标（Explicit Non-Goals）
-- （明确列出本版本**不做**的内容，防止需求蔓延）
+### 1.2 本版本明确非目标（Version Non-Goals）
+- （列出本版本**暂不做**的范围边界；永久性长期非目标归 `docs/CORE.md`，延后评估的延伸想法追加 1 行至 `docs/IDEAS.md`）
 
 ### 1.3 架构与安全红线
-- （列出不可违背的红线，并标明哪些将由类型/守卫测试机械强制执行）
+- （列出不可违背的红线，并标明哪些将由类型/守卫测试机械强制执行；系统全景架构图见 `docs/ARCHITECTURE.md`）
 
 ---
 
@@ -61,5 +61,5 @@
 
 ---
 
-## 附录：评审避坑与修订记录（可选）
-> 重要方案评审（双盲/交叉评审）暴露的关键缺陷与最终处置结论直接沉淀于此，不再另建独立 Plan 文档。
+## 附录：评审避坑与已合入增量 Spec 溯源（可选）
+> 重要方案评审（双盲/交叉评审）暴露的关键缺陷与最终处置结论直接沉淀于此；每次执行 **Mode C-2（Spec Compaction）** 后，也可在此记录已合入增量 Spec 的 `docs/archive/` 原文归档链接便于回溯。

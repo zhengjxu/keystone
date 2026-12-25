@@ -95,7 +95,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "coverage",
     ],
     "docs_max_depth": 2,
-    "allowed_docs_root_files": ["PROGRESS.md", "TREE.md", "INTERFACE_CONTRACTS.md"],
+    "allowed_docs_root_files": [
+        "PROGRESS.md",
+        "TREE.md",
+        "INTERFACE_CONTRACTS.md",
+        "CORE.md",
+        "ARCHITECTURE.md",
+        "IDEAS.md",
+    ],
     "allowed_docs_subdirs": [
         "specs",
         "adr",
@@ -110,15 +117,23 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "readme_warn_ratio": 0.8,
     "readme_max_lines": 120,
     "readme_max_bytes": 6144,
-    "readme_banned_link_prefixes": ["docs/references/", "docs/archive/"],
+    "readme_banned_link_prefixes": [
+        "docs/research/",
+        "docs/references/",
+        "docs/archive/",
+    ],
     "agents_warn_ratio": 0.8,
-    "agents_max_lines": 100,
-    "agents_max_bytes": 6144,
+    "agents_max_lines": 150,
+    "agents_max_bytes": 10240,
+    "core_warn_ratio": 0.8,
+    "core_max_lines": 100,
+    "core_max_bytes": 6144,
     "progress_warn_ratio": 0.8,
     "progress_max_lines": 300,
     "progress_max_bytes": 16384,
     "progress_max_line_bytes": 600,
     "contracts_max_line_bytes": 600,
+    "max_active_specs": 4,
     "contracts_banned_headings": ["接口变更台账", "Change Ledger", "Changelog"],
     "contracts_banned_fenced_patterns": [
         r"\bpublic\s+(protocol|enum|struct|class)\s+",
@@ -170,8 +185,10 @@ ADR_SUPERSEDED_RE = re.compile(
     r"\bSuperseded\b|已被.{0,30}取代|被.{0,30}取代|已废弃|历史归档|^[\s`*\[\(（]*已取代(?:\s|$|[（(：:·\|\]`])",
     re.IGNORECASE,
 )
-SPEC_ARCHIVED_RE = re.compile(r"历史归档|已归档|\bArchived\b|\bSuperseded\b", re.IGNORECASE)
+SPEC_ARCHIVED_RE = re.compile(r"历史归档|已归档|已合入|\bArchived\b|\bSuperseded\b|\bMerged\b", re.IGNORECASE)
+SPEC_EXPLICIT_ARCHIVE_RE = re.compile(r"历史归档|已归档|\bArchived\b|\bSuperseded\b", re.IGNORECASE)
 SPEC_ACTIVE_RE = re.compile(r"现行|\bActive\b", re.IGNORECASE)
+PAREN_NOTE_RE = re.compile(r"（[^）]*）|\([^)]*\)")
 INLINE_CODE_RE = re.compile(r"``.*?``|`[^`\n]+`")
 LINK_RE = re.compile(r'!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
 
@@ -279,14 +296,19 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
             if not m:
                 continue
             status_val = m.group(1)
-            badge = BRACKET_BADGE_RE.search(status_val)
+            stripped_parens = PAREN_NOTE_RE.sub("", status_val)
+            badge = BRACKET_BADGE_RE.search(stripped_parens)
             if badge:
                 badge_text = badge.group(1)
-                if SPEC_ARCHIVED_RE.search(badge_text):
+                has_arch = bool(SPEC_ARCHIVED_RE.search(badge_text))
+                has_act = bool(SPEC_ACTIVE_RE.search(badge_text))
+                if has_arch and not has_act:
                     return True
-                if SPEC_ACTIVE_RE.search(badge_text):
-                    return False
-            cleaned = LINK_RE.sub("", status_val)
+                if has_arch and has_act:
+                    return bool(SPEC_EXPLICIT_ARCHIVE_RE.search(badge_text))
+                # Leading status badge is authoritative (e.g. `[草案]` / `[增量现行]`); never fall through to trailing notes.
+                return False
+            cleaned = LINK_RE.sub("", stripped_parens).replace("`", "")
             arch_m = SPEC_ARCHIVED_RE.search(cleaned)
             act_m = SPEC_ACTIVE_RE.search(cleaned)
             if arch_m and (act_m is None or arch_m.start() < act_m.start()):
@@ -364,6 +386,10 @@ def check_layout_and_hygiene(
                 f"Unexpected root directory `{top}` in `{rel}`. Update `docs/TREE.md` and `.docguard.json` if intentional."
             )
 
+        if top == "docs" and any(ch.isspace() for ch in rel):
+            errors.append(
+                f"Whitespace in `docs/` path `{rel}`. Rename using `-` or `_` so `docs/TREE.md` and relative links stay unambiguous."
+            )
         if top == "docs" and len(parts) > docs_max_depth + 1:
             errors.append(
                 f"`docs/` max depth is {docs_max_depth} (`docs/<subdir>/<file>`): `{rel}` exceeds depth limit."
@@ -372,7 +398,7 @@ def check_layout_and_hygiene(
             allowed_list = ", ".join(sorted(allowed_docs_root_files))
             errors.append(
                 f"Unexpected file directly under `docs/`: `{rel}`. Only [{allowed_list}] may live in `docs/` root; "
-                "move other docs into a sanctioned `docs/<subdir>/` (e.g. `docs/references/` or `docs/research/`) "
+                "move other docs into a sanctioned `docs/<subdir>/` (e.g. `docs/research/`, `docs/specs/`, or `docs/tasks/`) "
                 "and register in `docs/TREE.md`."
             )
         if top == "docs" and len(parts) >= 3 and allowed_docs_subdirs and parts[1] not in allowed_docs_subdirs:
@@ -426,7 +452,7 @@ def check_tree_bidirectional_sync(
     indexed_paths: set[str] = set()
     in_fence = False
     backtick_re = re.compile(r"`([^`\n]+)`")
-    path_token_re = re.compile(r"[\w./+@~-]+")
+    path_token_re = re.compile(r"[\w./+@~()-]+")
     placeholder_tokens = ("<", ">", "*", "…", "...", "X.Y", "NNNN")
 
     for line in text.splitlines():
@@ -530,6 +556,7 @@ def check_markdown_links_budgets_and_antilog(
     normalized_banned_headings = [
         (h, h.lstrip("#").strip().lower()) for h in cfg["contracts_banned_headings"]
     ]
+    active_specs: list[str] = []
 
     for md_path in md_paths:
         rel = md_path.relative_to(repo_root).as_posix()
@@ -542,6 +569,8 @@ def check_markdown_links_budgets_and_antilog(
 
         lines = text.splitlines()
         archive = is_archive_doc(rel, text, cfg)
+        if rel.startswith("docs/specs/") and not archive:
+            active_specs.append(rel)
 
         # 1. Zero broken relative markdown links (across ALL docs, including archives).
         in_fence = False
@@ -625,7 +654,8 @@ def check_markdown_links_budgets_and_antilog(
                         continue
                     clean_line = INLINE_CODE_RE.sub("", line)
                     for match in LINK_RE.finditer(clean_line):
-                        target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0].lstrip("./")
+                        raw_target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0]
+                        target = urllib.parse.unquote(raw_target).lstrip("./")
                         for prefix in banned_prefixes:
                             if target.startswith(prefix):
                                 errors.append(
@@ -639,22 +669,61 @@ def check_markdown_links_budgets_and_antilog(
             max_bytes = int(cfg["agents_max_bytes"])
             warn_ratio = float(cfg.get("agents_warn_ratio", 0.8))
             over_hard = False
-            if len(lines) > max_lines:
+            if max_lines > 0 and len(lines) > max_lines:
                 errors.append(
                     f"`AGENTS.md` has {len(lines)} lines (max {max_lines}). Move enforceable rules to tests/scripts."
                 )
                 over_hard = True
-            if len(raw) > max_bytes:
+            if max_bytes > 0 and len(raw) > max_bytes:
                 errors.append(
                     f"`AGENTS.md` is {len(raw)} bytes (max {max_bytes}). Keep only contract pointers & irreducible judgment."
                 )
                 over_hard = True
             if not over_hard and 0.0 < warn_ratio < 1.0:
-                if len(lines) >= int(max_lines * warn_ratio) or len(raw) >= int(max_bytes * warn_ratio):
-                    pct = max(len(lines) / max_lines, len(raw) / max_bytes) * 100.0
+                hit_lines = max_lines > 0 and len(lines) >= int(max_lines * warn_ratio)
+                hit_bytes = max_bytes > 0 and len(raw) >= int(max_bytes * warn_ratio)
+                if hit_lines or hit_bytes:
+                    ratios = []
+                    if max_lines > 0:
+                        ratios.append(len(lines) / max_lines)
+                    if max_bytes > 0:
+                        ratios.append(len(raw) / max_bytes)
+                    pct = max(ratios) * 100.0
                     warnings.append(
                         f"`AGENTS.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
                         "Check if any older prose rules can be moved into mechanical tests."
+                    )
+
+        elif rel == "docs/CORE.md":
+            max_lines = int(cfg.get("core_max_lines", 100))
+            max_bytes = int(cfg.get("core_max_bytes", 6144))
+            warn_ratio = float(cfg.get("core_warn_ratio", 0.8))
+            over_hard = False
+            if max_lines > 0 and len(lines) > max_lines:
+                errors.append(
+                    f"`docs/CORE.md` has {len(lines)} lines (max {max_lines}). "
+                    "Keep `docs/CORE.md` focused on mission, core principles, values, and explicit non-goals."
+                )
+                over_hard = True
+            if max_bytes > 0 and len(raw) > max_bytes:
+                errors.append(
+                    f"`docs/CORE.md` is {len(raw)} bytes (max {max_bytes}). "
+                    "Move architecture diagrams to `docs/ARCHITECTURE.md` and detailed requirements to `docs/specs/`."
+                )
+                over_hard = True
+            if not over_hard and 0.0 < warn_ratio < 1.0:
+                hit_lines = max_lines > 0 and len(lines) >= int(max_lines * warn_ratio)
+                hit_bytes = max_bytes > 0 and len(raw) >= int(max_bytes * warn_ratio)
+                if hit_lines or hit_bytes:
+                    ratios = []
+                    if max_lines > 0:
+                        ratios.append(len(lines) / max_lines)
+                    if max_bytes > 0:
+                        ratios.append(len(raw) / max_bytes)
+                    pct = max(ratios) * 100.0
+                    warnings.append(
+                        f"`docs/CORE.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
+                        "Keep the project charter concise so L0 must-read stays lightweight."
                     )
 
         elif rel == "docs/PROGRESS.md":
@@ -664,35 +733,41 @@ def check_markdown_links_budgets_and_antilog(
             warn_ratio = float(cfg["progress_warn_ratio"])
 
             over_size_hard = False
-            if len(lines) > max_lines:
+            if max_lines > 0 and len(lines) > max_lines:
                 errors.append(
                     f"`docs/PROGRESS.md` has {len(lines)} lines (max {max_lines}). "
-                    "Run Mode C cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
+                    "Run Mode C-1 cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
                     "fold them into 1 row in the Milestone Summary table (with archive link & `git show <sha>`), and keep latest 8 handoffs."
                 )
                 over_size_hard = True
-            if len(raw) > max_bytes:
+            if max_bytes > 0 and len(raw) > max_bytes:
                 errors.append(
                     f"`docs/PROGRESS.md` is {len(raw)} bytes (max {max_bytes}). "
-                    "Run Mode C cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
+                    "Run Mode C-1 cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
                 )
                 over_size_hard = True
-            for idx, line in enumerate(lines, start=1):
-                line_bytes = len(line.encode("utf-8"))
-                if line_bytes > max_line_bytes:
-                    errors.append(
-                        f"`docs/PROGRESS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
-                        "Split dense bullets or move detailed logs to `docs/tasks/` (active) or `docs/archive/` (completed)."
-                    )
+            if max_line_bytes > 0:
+                for idx, line in enumerate(lines, start=1):
+                    line_bytes = len(line.encode("utf-8"))
+                    if line_bytes > max_line_bytes:
+                        errors.append(
+                            f"`docs/PROGRESS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
+                            "Split dense bullets or move detailed logs to `docs/tasks/` (active) or `docs/archive/` (completed)."
+                        )
 
             if not over_size_hard and 0.0 < warn_ratio < 1.0:
-                warn_lines = int(max_lines * warn_ratio)
-                warn_bytes = int(max_bytes * warn_ratio)
-                if len(lines) >= warn_lines or len(raw) >= warn_bytes:
-                    pct = max(len(lines) / max_lines, len(raw) / max_bytes) * 100.0
+                hit_lines = max_lines > 0 and len(lines) >= int(max_lines * warn_ratio)
+                hit_bytes = max_bytes > 0 and len(raw) >= int(max_bytes * warn_ratio)
+                if hit_lines or hit_bytes:
+                    ratios = []
+                    if max_lines > 0:
+                        ratios.append(len(lines) / max_lines)
+                    if max_bytes > 0:
+                        ratios.append(len(raw) / max_bytes)
+                    pct = max(ratios) * 100.0
                     warnings.append(
                         f"`docs/PROGRESS.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
-                        "Consider running Mode C: archive completed milestone logs to `docs/archive/` and fold them into the Milestone Summary table."
+                        "Consider running Mode C-1: archive completed milestone logs to `docs/archive/` and fold them into the Milestone Summary table."
                     )
 
         elif rel == "docs/INTERFACE_CONTRACTS.md":
@@ -701,7 +776,7 @@ def check_markdown_links_budgets_and_antilog(
             in_code_fence = False
             for idx, line in enumerate(lines, start=1):
                 line_bytes = len(line.encode("utf-8"))
-                if line_bytes > max_line_bytes:
+                if max_line_bytes > 0 and line_bytes > max_line_bytes:
                     errors.append(
                         f"`docs/INTERFACE_CONTRACTS.md:{idx}` is {line_bytes} bytes (max {max_line_bytes}). "
                         "Never stuff multi-paragraph change logs onto one table row; use git commits."
@@ -730,11 +805,19 @@ def check_markdown_links_budgets_and_antilog(
 
         elif rel.startswith("docs/adr/") and rel != "docs/adr/README.md" and not archive:
             max_adr_bytes = int(cfg["active_adr_max_bytes"])
-            if len(raw) > max_adr_bytes:
+            if max_adr_bytes > 0 and len(raw) > max_adr_bytes:
                 errors.append(
                     f"Active ADR `{rel}` is {len(raw)} bytes (max {max_adr_bytes}). "
                     "Keep active ADRs focused on Context, Decision, Rejected Alternatives, and Consequences."
                 )
+
+    max_active_specs = int(cfg.get("max_active_specs", 4))
+    if max_active_specs > 0 and len(active_specs) > max_active_specs:
+        warnings.append(
+            f"`docs/specs/` has {len(active_specs)} active specs (soft threshold {max_active_specs}): "
+            f"{', '.join(active_specs)}. Consider running Mode C-2 (Spec Compaction): merge completed delta specs "
+            "into the baseline spec and move merged originals to `docs/archive/`."
+        )
 
 
 def run_all_checks(repo_root: Path, cfg: dict[str, Any]) -> tuple[list[str], list[str]]:
