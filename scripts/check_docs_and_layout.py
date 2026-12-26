@@ -132,8 +132,16 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "progress_max_lines": 300,
     "progress_max_bytes": 16384,
     "progress_max_line_bytes": 600,
+    "progress_max_handoff_rows": 8,
+    "progress_banned_placeholders": ["见提交", "TBD", "TODO(sha)", "<sha>", "待提交", "待补提交", "待填提交"],
+    "progress_verify_handoff_shas": True,
     "contracts_max_line_bytes": 600,
     "max_active_specs": 4,
+    "check_adr_index_sync": True,
+    "check_archive_placement": True,
+    "check_migratable_relative_links": True,
+    "check_tree_status_sync": True,
+    "ideas_allowed_statuses": ["inbox", "assessing", "go", "parked", "killed"],
     "contracts_banned_headings": ["接口变更台账", "Change Ledger", "Changelog"],
     "contracts_banned_fenced_patterns": [
         r"\bpublic\s+(protocol|enum|struct|class)\s+",
@@ -187,10 +195,18 @@ ADR_SUPERSEDED_RE = re.compile(
 )
 SPEC_ARCHIVED_RE = re.compile(r"历史归档|已归档|已合入|\bArchived\b|\bSuperseded\b|\bMerged\b", re.IGNORECASE)
 SPEC_EXPLICIT_ARCHIVE_RE = re.compile(r"历史归档|已归档|\bArchived\b|\bSuperseded\b", re.IGNORECASE)
-SPEC_ACTIVE_RE = re.compile(r"现行|\bActive\b", re.IGNORECASE)
+SPEC_MERGED_RE = re.compile(r"已合入|\bMerged\b", re.IGNORECASE)
+SPEC_DELTA_RE = re.compile(r"增量|\bDelta\b", re.IGNORECASE)
+SPEC_ACTIVE_RE = re.compile(r"现行|活跃|\bActive\b", re.IGNORECASE)
 PAREN_NOTE_RE = re.compile(r"（[^）]*）|\([^)]*\)")
 INLINE_CODE_RE = re.compile(r"``.*?``|`[^`\n]+`")
 LINK_RE = re.compile(r'!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
+LINK_LABEL_RE = re.compile(r'!?\[([^\]]*)\]\(\s*(?:<[^>\n]+>|[^)\s]+)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
+HEX_SHA_RE = re.compile(r"(?<![0-9a-zA-Z_#])[0-9a-f]{7,40}(?![0-9a-zA-Z_])")
+CALENDAR_DATE_8_RE = re.compile(r"^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$")
+GIT_SHOW_SHA_RE = re.compile(r"\bgit\s+show\s+([0-9a-f]{7,40}):", re.IGNORECASE)
+IDEA_ID_RE = re.compile(r"^IDEA-\d+$", re.IGNORECASE)
+TABLE_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
 
 
 def _merge_unique_list(base: list[Any], extra: list[Any]) -> list[Any]:
@@ -245,15 +261,43 @@ def load_config(repo_root: Path, explicit_config: str | None) -> dict[str, Any]:
 def git_index_files(repo_root: Path) -> set[str]:
     if not (repo_root / ".git").exists():
         return set()
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "ls-files", "-z"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "ls-files", "-z"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return set()
     if proc.returncode != 0:
         return set()
     return {entry for entry in proc.stdout.split("\0") if entry}
+
+
+def _is_adr_superseded_text(raw: str) -> bool:
+    cleaned = PAREN_NOTE_RE.sub("", LINK_RE.sub("", raw)).replace("`", "").strip()
+    return bool(ADR_SUPERSEDED_RE.search(cleaned))
+
+
+def _is_spec_archived_status(raw: str) -> bool:
+    no_links = LINK_RE.sub("", raw)
+    stripped_parens = PAREN_NOTE_RE.sub("", no_links)
+    badge = BRACKET_BADGE_RE.search(stripped_parens)
+    if badge:
+        badge_text = badge.group(1)
+        has_arch = bool(SPEC_ARCHIVED_RE.search(badge_text))
+        has_act = bool(SPEC_ACTIVE_RE.search(badge_text))
+        if has_arch and not has_act:
+            return True
+        if has_arch and has_act:
+            return bool(SPEC_EXPLICIT_ARCHIVE_RE.search(badge_text))
+        # Leading status badge is authoritative (e.g. `[草案]` / `[增量现行]`); never fall through to trailing notes.
+        return False
+    cleaned = stripped_parens.replace("`", "")
+    arch_m = SPEC_ARCHIVED_RE.search(cleaned)
+    act_m = SPEC_ACTIVE_RE.search(cleaned)
+    return bool(arch_m and (act_m is None or arch_m.start() < act_m.start()))
 
 
 def walk_disk_files(base: Path, repo_root: Path, ignored_dirs: set[str]) -> list[str]:
@@ -286,7 +330,7 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
     if rel.startswith("docs/adr/"):
         for line in header_lines:
             m = STATUS_LINE_RE.match(line)
-            if m and ADR_SUPERSEDED_RE.search(m.group(1)):
+            if m and _is_adr_superseded_text(m.group(1)):
                 return True
         return False
 
@@ -295,24 +339,9 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
             m = STATUS_LINE_RE.match(line)
             if not m:
                 continue
-            status_val = m.group(1)
-            stripped_parens = PAREN_NOTE_RE.sub("", status_val)
-            badge = BRACKET_BADGE_RE.search(stripped_parens)
-            if badge:
-                badge_text = badge.group(1)
-                has_arch = bool(SPEC_ARCHIVED_RE.search(badge_text))
-                has_act = bool(SPEC_ACTIVE_RE.search(badge_text))
-                if has_arch and not has_act:
-                    return True
-                if has_arch and has_act:
-                    return bool(SPEC_EXPLICIT_ARCHIVE_RE.search(badge_text))
-                # Leading status badge is authoritative (e.g. `[草案]` / `[增量现行]`); never fall through to trailing notes.
-                return False
-            cleaned = LINK_RE.sub("", stripped_parens).replace("`", "")
-            arch_m = SPEC_ARCHIVED_RE.search(cleaned)
-            act_m = SPEC_ACTIVE_RE.search(cleaned)
-            if arch_m and (act_m is None or arch_m.start() < act_m.start()):
+            if _is_spec_archived_status(m.group(1)):
                 return True
+            return False
         return False
 
     return False
@@ -833,7 +862,694 @@ def check_markdown_links_budgets_and_antilog(
         )
 
 
+def _strip_html_comments_from_lines(lines: list[str]) -> list[tuple[int, str, bool]]:
+    """Returns (1-based line_no, text_without_html_comments, inside_code_fence)."""
+    out: list[tuple[int, str, bool]] = []
+    in_fence = False
+    in_comment = False
+    for idx, line in enumerate(lines, start=1):
+        trimmed = line.strip()
+        if not in_comment and (trimmed.startswith("```") or trimmed.startswith("~~~")):
+            in_fence = not in_fence
+            out.append((idx, "", True))
+            continue
+        if in_fence:
+            out.append((idx, "", True))
+            continue
+
+        cur = line
+        pieces: list[str] = []
+        i = 0
+        n = len(cur)
+        code_fence_len = 0
+        while i < n:
+            if in_comment:
+                end_pos = cur.find("-->", i)
+                if end_pos == -1:
+                    i = n
+                else:
+                    i = end_pos + 3
+                    in_comment = False
+            elif code_fence_len > 0:
+                if cur[i] == "`":
+                    j = i
+                    while j < n and cur[j] == "`":
+                        j += 1
+                    if j - i == code_fence_len:
+                        code_fence_len = 0
+                    pieces.append(cur[i:j])
+                    i = j
+                else:
+                    pieces.append(cur[i])
+                    i += 1
+            else:
+                if cur[i] == "\\" and i + 1 < n and cur[i + 1] in ("\\", "`"):
+                    pieces.append(cur[i : i + 2])
+                    i += 2
+                elif cur[i] == "`":
+                    j = i
+                    while j < n and cur[j] == "`":
+                        j += 1
+                    code_fence_len = j - i
+                    pieces.append(cur[i:j])
+                    i = j
+                elif cur.startswith("<!--", i):
+                    end_pos = cur.find("-->", i + 4)
+                    if end_pos == -1:
+                        in_comment = True
+                        i = n
+                    else:
+                        i = end_pos + 3
+                else:
+                    pieces.append(cur[i])
+                    i += 1
+        out.append((idx, "".join(pieces), False))
+    return out
+
+
+def _split_md_table_row(line: str) -> list[str] | None:
+    stripped = line.strip()
+    if not stripped or "|" not in stripped:
+        return None
+    bordered = stripped.startswith("|")
+    inner = stripped[1:] if bordered else stripped
+    # Strip trailing pipe only when unescaped (preceded by an even number of backslashes).
+    if inner.endswith("|"):
+        bs = 0
+        k = len(inner) - 2
+        while k >= 0 and inner[k] == "\\":
+            bs += 1
+            k -= 1
+        if bs % 2 == 0:
+            inner = inner[:-1]
+
+    cells: list[str] = []
+    buf: list[str] = []
+    code_fence_len = 0
+    has_pipe = bordered
+    i = 0
+    n = len(inner)
+    while i < n:
+        ch = inner[i]
+        if code_fence_len == 0:
+            if ch == "\\" and i + 1 < n:
+                nxt = inner[i + 1]
+                if nxt == "\\":
+                    buf.append("\\\\")
+                    i += 2
+                    continue
+                if nxt == "|":
+                    buf.append("|")
+                    i += 2
+                    continue
+                if nxt == "`":
+                    buf.append("`")
+                    i += 2
+                    continue
+            if ch == "`":
+                j = i
+                while j < n and inner[j] == "`":
+                    j += 1
+                code_fence_len = j - i
+                buf.append(inner[i:j])
+                i = j
+                continue
+            if ch == "|":
+                has_pipe = True
+                cells.append("".join(buf).strip())
+                buf = []
+                i += 1
+                continue
+            buf.append(ch)
+            i += 1
+        else:
+            if ch == "`":
+                j = i
+                while j < n and inner[j] == "`":
+                    j += 1
+                run_len = j - i
+                if run_len == code_fence_len:
+                    code_fence_len = 0
+                buf.append(inner[i:j])
+                i = j
+                continue
+            buf.append(ch)
+            i += 1
+
+    if not has_pipe:
+        return None
+    cells.append("".join(buf).strip())
+    return cells
+
+
+def _is_md_table_separator(cells: list[str] | None) -> bool:
+    if not cells:
+        return False
+    return all(bool(TABLE_SEP_CELL_RE.match(c.strip())) for c in cells)
+
+
+def _iter_md_tables(
+    cleaned_lines: list[tuple[int, str, bool]],
+) -> list[tuple[int, list[str], list[tuple[int, str, list[str]]], int]]:
+    """
+    Returns tables as (header_line_no, header_cells, data_rows, end_line_no),
+    where each data row is (line_no, cleaned_line, cells).
+    """
+    tables: list[tuple[int, list[str], list[tuple[int, str, list[str]]], int]] = []
+    i = 0
+    total = len(cleaned_lines)
+    while i < total:
+        line_no, text, excluded = cleaned_lines[i]
+        if excluded or not text.strip() or text.lstrip().startswith("#"):
+            i += 1
+            continue
+        if i + 1 < total:
+            _, next_text, next_excluded = cleaned_lines[i + 1]
+            if not next_excluded and next_text.strip():
+                header_cells = _split_md_table_row(text)
+                sep_cells = _split_md_table_row(next_text)
+                if (
+                    header_cells is not None
+                    and sep_cells is not None
+                    and len(header_cells) == len(sep_cells)
+                    and _is_md_table_separator(sep_cells)
+                ):
+                    data_rows: list[tuple[int, str, list[str]]] = []
+                    j = i + 2
+                    end_line = cleaned_lines[i + 1][0]
+                    while j < total:
+                        r_no, r_text, r_excl = cleaned_lines[j]
+                        if r_excl or not r_text.strip() or r_text.lstrip().startswith("#"):
+                            break
+                        r_cells = _split_md_table_row(r_text)
+                        if r_cells is None:
+                            break
+                        data_rows.append((r_no, r_text, r_cells))
+                        end_line = r_no
+                        j += 1
+                    tables.append((line_no, header_cells, data_rows, end_line))
+                    i = j
+                    continue
+        i += 1
+    return tables
+
+
+def _extract_leading_status(text: str) -> tuple[str | None, str | None]:
+    for line in text.splitlines()[:15]:
+        m = STATUS_LINE_RE.match(line)
+        if not m:
+            continue
+        no_links = LINK_RE.sub("", m.group(1))
+        stripped_parens = PAREN_NOTE_RE.sub("", no_links)
+        badge = BRACKET_BADGE_RE.search(stripped_parens)
+        return (badge.group(1) if badge else None, stripped_parens)
+    return (None, None)
+
+
+def _match_placeholder(text: str, placeholders: list[str]) -> str | None:
+    for ph in placeholders:
+        if ph.isascii() and ph.isalnum():
+            if re.search(rf"\b{re.escape(ph)}\b", text, re.IGNORECASE):
+                return ph
+        elif ph.isascii():
+            if re.search(re.escape(ph), text, re.IGNORECASE):
+                return ph
+        elif ph in text:
+            return ph
+    return None
+
+
+def _is_shallow_git_repo(repo_root: Path) -> bool:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "rev-parse", "--is-shallow-repository"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return True
+    return proc.returncode == 0 and proc.stdout.strip().lower() == "true"
+
+
+def _batch_verify_git_commits(repo_root: Path, shas: list[str]) -> set[str]:
+    if not shas:
+        return set()
+    payload = "".join(f"{sha}^{{commit}}\n" for sha in shas)
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "cat-file", "--batch-check"],
+            input=payload,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return set()
+    if proc.returncode != 0:
+        return set()
+    out_lines = proc.stdout.splitlines()
+    if len(out_lines) != len(shas):
+        # Fallback to per-SHA verification if batch output was unexpectedly truncated.
+        missing_fb: set[str] = set()
+        for sha in shas:
+            try:
+                p = subprocess.run(
+                    ["git", "-C", str(repo_root), "cat-file", "-e", f"{sha}^{{commit}}"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+            except OSError:
+                return set()
+            if p.returncode != 0:
+                missing_fb.add(sha)
+        return missing_fb
+    missing: set[str] = set()
+    for sha, out_line in zip(shas, out_lines):
+        if out_line.endswith(" missing") or " commit " not in f" {out_line} ":
+            missing.add(sha)
+    return missing
+
+
+def check_adr_index_and_superseded_sync(
+    repo_root: Path,
+    cfg: dict[str, Any],
+    errors: list[str],
+) -> None:
+    if not cfg.get("check_adr_index_sync", True):
+        return
+    repo_root_resolved = repo_root.resolve()
+    adr_dir = repo_root_resolved / "docs/adr"
+    readme_path = adr_dir / "README.md"
+    if not readme_path.is_file():
+        return
+
+    try:
+        readme_text = readme_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+
+    ignored_dirs = set(cfg["ignored_dir_names"])
+    actual_adrs = sorted(
+        rel
+        for rel in walk_disk_files(adr_dir, repo_root_resolved, ignored_dirs)
+        if rel.endswith(".md") and rel != "docs/adr/README.md"
+    )
+
+    cleaned = _strip_html_comments_from_lines(readme_text.splitlines())
+    indexed_adrs: dict[str, tuple[int, str]] = {}
+
+    for _hdr_no, header_cells, data_rows, _end_no in _iter_md_tables(cleaned):
+        status_col_idx: int | None = None
+        for col_i, header in enumerate(header_cells):
+            if "状态" in header or "status" in header.lower():
+                status_col_idx = col_i
+                break
+        if status_col_idx is None:
+            continue
+
+        for row_no, _raw_row, cells in data_rows:
+            # Extract the row's primary ADR link ONLY from non-status columns (prefer col 0, then remaining).
+            search_order = [c_i for c_i in range(len(cells)) if c_i != status_col_idx]
+            matched_rel: str | None = None
+            for col_i in search_order:
+                cell_clean = INLINE_CODE_RE.sub("", cells[col_i])
+                for match in LINK_RE.finditer(cell_clean):
+                    raw_target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0]
+                    if not raw_target or raw_target.lower().startswith(
+                        ("http://", "https://", "mailto:", "file://", "data:", "#")
+                    ):
+                        continue
+                    decoded = urllib.parse.unquote(raw_target)
+                    if not decoded.endswith(".md"):
+                        continue
+                    resolved = (readme_path.parent / decoded).resolve()
+                    try:
+                        rel = resolved.relative_to(repo_root_resolved).as_posix()
+                    except ValueError:
+                        continue
+                    if rel.startswith("docs/adr/") and rel != "docs/adr/README.md":
+                        matched_rel = rel
+                        break
+                if matched_rel is not None:
+                    break
+            if matched_rel is None:
+                continue
+            status_cell = cells[status_col_idx] if status_col_idx < len(cells) else ""
+            if matched_rel in indexed_adrs:
+                errors.append(
+                    f"Duplicate ADR entry in `docs/adr/README.md:{row_no}` for `{matched_rel}` "
+                    f"(already listed at line {indexed_adrs[matched_rel][0]})."
+                )
+                continue
+            indexed_adrs[matched_rel] = (row_no, status_cell)
+
+    for rel in actual_adrs:
+        if rel not in indexed_adrs:
+            errors.append(
+                f"ADR `{rel}` is missing from `docs/adr/README.md` decision index table. Add a row for it."
+            )
+
+    for rel, (line_no, status_cell) in sorted(indexed_adrs.items()):
+        adr_path = repo_root_resolved / rel
+        if not adr_path.is_file():
+            continue
+        try:
+            adr_text = adr_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        file_superseded = is_archive_doc(rel, adr_text, cfg)
+        table_superseded = _is_adr_superseded_text(status_cell)
+        if file_superseded != table_superseded:
+            if file_superseded:
+                errors.append(
+                    f"`{rel}` is marked Superseded/archived in its header, but `docs/adr/README.md:{line_no}` "
+                    f"shows status `{status_cell}`. Update both bidirectionally."
+                )
+            else:
+                errors.append(
+                    f"`docs/adr/README.md:{line_no}` marks `{rel}` as `{status_cell}`, but `{rel}` header "
+                    "is still active. Update the ADR header status line bidirectionally."
+                )
+
+
+def check_progress_structure_placeholders_and_shas(
+    repo_root: Path,
+    cfg: dict[str, Any],
+    errors: list[str],
+) -> None:
+    progress_path = repo_root / "docs/PROGRESS.md"
+    if not progress_path.is_file():
+        return
+    try:
+        text = progress_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+
+    banned_placeholders = [str(p) for p in cfg.get("progress_banned_placeholders", []) if str(p)]
+    max_handoff_rows = int(cfg.get("progress_max_handoff_rows", 8))
+    verify_shas = bool(cfg.get("progress_verify_handoff_shas", True))
+
+    cleaned = _strip_html_comments_from_lines(text.splitlines())
+    tables = _iter_md_tables(cleaned)
+
+    # Map line numbers belonging to markdown tables (header + sep + data rows) and map headings per line.
+    table_line_set: set[int] = set()
+    for hdr_no, _hdr_cells, data_rows, end_no in tables:
+        for ln in range(hdr_no, end_no + 1):
+            table_line_set.add(ln)
+
+    heading_is_handoff_by_line: dict[int, bool] = {}
+    handoff_heading_level: int | None = None
+    sha_refs: list[tuple[int, str]] = []
+
+    for line_no, line_text, excluded in cleaned:
+        if excluded:
+            continue
+        trimmed = line_text.strip()
+        if trimmed.startswith("#"):
+            level = len(trimmed) - len(trimmed.lstrip("#"))
+            heading_body = trimmed.lstrip("#").strip()
+            if re.search(r"交接|handoff", heading_body, re.IGNORECASE):
+                handoff_heading_level = level
+            elif handoff_heading_level is not None and level <= handoff_heading_level:
+                handoff_heading_level = None
+        heading_is_handoff_by_line[line_no] = handoff_heading_level is not None
+
+        for m in GIT_SHOW_SHA_RE.finditer(line_text):
+            sha_refs.append((line_no, m.group(1)))
+
+        if banned_placeholders and line_no not in table_line_set:
+            clean_prose = INLINE_CODE_RE.sub("", line_text)
+            hit = _match_placeholder(clean_prose, banned_placeholders)
+            if hit is not None:
+                errors.append(
+                    f"`docs/PROGRESS.md:{line_no}` contains unresolved placeholder `{hit}`. "
+                    "Commit first to obtain real short SHAs before updating `docs/PROGRESS.md`."
+                )
+
+    handoff_row_count = 0
+    for hdr_no, header_cells, data_rows, _end_no in tables:
+        commit_col_idx: int | None = None
+        for col_i, header in enumerate(header_cells):
+            if "commit" in header.lower() or "提交" in header:
+                commit_col_idx = col_i
+                break
+
+        is_handoff_table = bool(heading_is_handoff_by_line.get(hdr_no, False) and commit_col_idx is not None)
+        if is_handoff_table:
+            handoff_row_count += len(data_rows)
+
+        for row_no, _raw_row, cells in data_rows:
+            if banned_placeholders:
+                for col_i, cell in enumerate(cells):
+                    raw_cell = cell.strip()
+                    is_standalone = bool(re.fullmatch(r"[*\s]*(?:(`+)[^`\n]+\1|[^`\n]+)[*\s]*", raw_cell))
+                    if col_i == commit_col_idx or is_standalone:
+                        candidate = raw_cell.strip("`* ")
+                    else:
+                        candidate = INLINE_CODE_RE.sub("", raw_cell)
+                    hit = _match_placeholder(candidate, banned_placeholders)
+                    if hit is not None:
+                        errors.append(
+                            f"`docs/PROGRESS.md:{row_no}` table cell contains unresolved placeholder `{hit}`. "
+                            "Replace placeholders with real commit SHAs or `—`."
+                        )
+                        break
+
+            if is_handoff_table and commit_col_idx is not None and commit_col_idx < len(cells):
+                commit_cell = LINK_LABEL_RE.sub(r"\1", cells[commit_col_idx])
+                for m in HEX_SHA_RE.finditer(commit_cell):
+                    tok = m.group(0)
+                    if CALENDAR_DATE_8_RE.match(tok):
+                        continue
+                    sha_refs.append((row_no, tok))
+
+    if max_handoff_rows > 0 and handoff_row_count > max_handoff_rows:
+        errors.append(
+            f"`docs/PROGRESS.md` handoff log table has {handoff_row_count} rows (max {max_handoff_rows}). "
+            f"Roll off oldest entries so only the latest {max_handoff_rows} handoffs remain."
+        )
+
+    if verify_shas and sha_refs and (repo_root / ".git").exists() and not _is_shallow_git_repo(repo_root):
+        unique_shas = list(dict.fromkeys(sha for _, sha in sha_refs))
+        missing_shas = _batch_verify_git_commits(repo_root, unique_shas)
+        if missing_shas:
+            reported: set[str] = set()
+            for line_no, sha in sha_refs:
+                if sha in missing_shas and sha not in reported:
+                    reported.add(sha)
+                    errors.append(
+                        f"`docs/PROGRESS.md:{line_no}` references unknown git commit `{sha}`. "
+                        f"Verify the commit SHA exists in this repository (`git cat-file -e {sha}^{{commit}}`)."
+                    )
+
+
+def check_tasks_and_specs_lifecycle_and_links(
+    repo_root: Path,
+    cfg: dict[str, Any],
+    errors: list[str],
+) -> None:
+    check_placement = bool(cfg.get("check_archive_placement", True))
+    check_links = bool(cfg.get("check_migratable_relative_links", True))
+    if not check_placement and not check_links:
+        return
+    ignored_dirs = set(cfg["ignored_dir_names"])
+
+    for subdir in ("tasks", "specs"):
+        base = repo_root / "docs" / subdir
+        for rel in walk_disk_files(base, repo_root, ignored_dirs):
+            if not rel.endswith(".md"):
+                continue
+            path = repo_root / rel
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+
+            badge_text, stripped_status = _extract_leading_status(text)
+            cleaned_status = stripped_status.replace("`", "") if stripped_status is not None else None
+            if check_placement:
+                if subdir == "tasks":
+                    is_archived_task = False
+                    if badge_text is not None:
+                        is_archived_task = bool(
+                            SPEC_EXPLICIT_ARCHIVE_RE.search(badge_text) and not SPEC_ACTIVE_RE.search(badge_text)
+                        )
+                    elif cleaned_status is not None:
+                        arch_m = SPEC_EXPLICIT_ARCHIVE_RE.search(cleaned_status)
+                        act_m = SPEC_ACTIVE_RE.search(cleaned_status)
+                        is_archived_task = bool(arch_m and (act_m is None or arch_m.start() < act_m.start()))
+                    if is_archived_task:
+                        errors.append(
+                            f"Archived task `{rel}` is still inside `docs/tasks/`. "
+                            "Run Mode C-1: move it verbatim to `docs/archive/`, update incoming links and `docs/TREE.md`."
+                        )
+                elif subdir == "specs":
+                    is_merged_spec = False
+                    if badge_text is not None:
+                        is_merged_spec = bool(
+                            SPEC_MERGED_RE.search(badge_text) and not SPEC_ACTIVE_RE.search(badge_text)
+                        )
+                    elif cleaned_status is not None:
+                        merged_m = SPEC_MERGED_RE.search(cleaned_status)
+                        act_m = SPEC_ACTIVE_RE.search(cleaned_status)
+                        is_merged_spec = bool(merged_m and (act_m is None or merged_m.start() < act_m.start()))
+                    if is_merged_spec:
+                        errors.append(
+                            f"Merged delta spec `{rel}` is still inside `docs/specs/`. "
+                            "Run Mode C-2: move the merged original to `docs/archive/`, update incoming links and `docs/TREE.md`."
+                        )
+
+            is_delta_spec = subdir == "specs" and (
+                (badge_text is not None and bool(SPEC_DELTA_RE.search(badge_text)))
+                or (badge_text is None and cleaned_status is not None and bool(SPEC_DELTA_RE.search(cleaned_status)))
+            )
+            is_migratable = subdir == "tasks" or is_delta_spec
+            if check_links and is_migratable:
+                in_fence = False
+                for idx, line in enumerate(text.splitlines(), start=1):
+                    trimmed = line.strip()
+                    if trimmed.startswith("```") or trimmed.startswith("~~~"):
+                        in_fence = not in_fence
+                        continue
+                    if in_fence:
+                        continue
+                    clean_line = INLINE_CODE_RE.sub("", line)
+                    for match in LINK_RE.finditer(clean_line):
+                        target = match.group(1) or match.group(2)
+                        if target.lower().startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
+                            continue
+                        path_part = urllib.parse.unquote(target.split("#", 1)[0].split("?", 1)[0])
+                        if not path_part:
+                            continue
+                        norm_part = path_part
+                        while norm_part.startswith("./"):
+                            norm_part = norm_part[2:]
+                        if "/" not in norm_part and norm_part.endswith(".md"):
+                            errors.append(
+                                f"`{rel}:{idx}` uses bare sibling link `{target}` in a migratable doc; "
+                                f"use `../{subdir}/{norm_part}` so moving it to `docs/archive/` keeps outbound links intact."
+                            )
+
+
+def check_ideas_structure(
+    repo_root: Path,
+    cfg: dict[str, Any],
+    errors: list[str],
+) -> None:
+    allowed_raw = [str(s).strip() for s in cfg.get("ideas_allowed_statuses", []) if str(s).strip()]
+    if not allowed_raw:
+        return
+    ideas_path = repo_root / "docs/IDEAS.md"
+    if not ideas_path.is_file():
+        return
+    try:
+        text = ideas_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+
+    allowed_lower = {s.lower() for s in allowed_raw}
+    seen_ids: dict[str, int] = {}
+    cleaned = _strip_html_comments_from_lines(text.splitlines())
+
+    for _hdr_no, header_cells, data_rows, _end_no in _iter_md_tables(cleaned):
+        status_col_idx: int | None = None
+        for col_i, header in enumerate(header_cells):
+            if "状态" in header or "status" in header.lower():
+                status_col_idx = col_i
+                break
+        if status_col_idx is None:
+            continue
+
+        for row_no, _raw_row, cells in data_rows:
+            if not cells:
+                continue
+            raw_id = cells[0].strip().strip("`* ")
+            if not IDEA_ID_RE.match(raw_id):
+                continue
+            norm_id = raw_id.upper()
+            if norm_id in seen_ids:
+                errors.append(
+                    f"`docs/IDEAS.md:{row_no}` duplicates idea ID `{raw_id}` (first defined at line {seen_ids[norm_id]})."
+                )
+            else:
+                seen_ids[norm_id] = row_no
+
+            status_cell = cells[status_col_idx] if status_col_idx < len(cells) else ""
+            status_val = status_cell.strip().strip("`* ")
+            if status_val.lower() not in allowed_lower:
+                errors.append(
+                    f"`docs/IDEAS.md:{row_no}` has invalid status `{status_val}` for `{raw_id}` "
+                    f"(allowed: {', '.join(allowed_raw)})."
+                )
+
+
+def check_tree_archive_status_sync(
+    repo_root: Path,
+    cfg: dict[str, Any],
+    errors: list[str],
+) -> None:
+    if not cfg.get("check_tree_status_sync", True):
+        return
+    tree_path = repo_root / "docs/TREE.md"
+    if not tree_path.is_file():
+        return
+    try:
+        text = tree_path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+
+    backtick_re = re.compile(r"`([^`\n]+)`")
+    cleaned = _strip_html_comments_from_lines(text.splitlines())
+
+    for _hdr_no, header_cells, data_rows, _end_no in _iter_md_tables(cleaned):
+        status_col_idx: int | None = None
+        for col_i, header in enumerate(header_cells):
+            if "状态" in header or "status" in header.lower():
+                status_col_idx = col_i
+                break
+        if status_col_idx is None:
+            continue
+
+        for row_no, _raw_row, cells in data_rows:
+            if status_col_idx >= len(cells) or not cells:
+                continue
+            status_cell = cells[status_col_idx].strip()
+            for m_path in backtick_re.finditer(cells[0]):
+                rel = m_path.group(1).strip()
+                is_adr = rel.startswith("docs/adr/") and rel != "docs/adr/README.md" and rel.endswith(".md")
+                is_spec = rel.startswith("docs/specs/") and rel.endswith(".md")
+                if not (is_adr or is_spec):
+                    continue
+                doc_path = repo_root / rel
+                if not doc_path.is_file():
+                    continue
+                try:
+                    doc_text = doc_path.read_text(encoding="utf-8")
+                except UnicodeDecodeError:
+                    continue
+
+                doc_archived = is_archive_doc(rel, doc_text, cfg)
+                if is_adr:
+                    tree_archived = _is_adr_superseded_text(status_cell)
+                else:
+                    tree_archived = _is_spec_archived_status(status_cell)
+                if doc_archived and not tree_archived:
+                    errors.append(
+                        f"`docs/TREE.md:{row_no}` lists archived/superseded doc `{rel}` with active status `{status_cell}`. "
+                        "Update its `docs/TREE.md` status/section to match its header."
+                    )
+                elif not doc_archived and tree_archived:
+                    errors.append(
+                        f"`docs/TREE.md:{row_no}` marks active doc `{rel}` as archived/superseded (`{status_cell}`), "
+                        "contradicting its document header."
+                    )
+
+
 def run_all_checks(repo_root: Path, cfg: dict[str, Any]) -> tuple[list[str], list[str]]:
+    repo_root = repo_root.resolve()
     tracked = git_index_files(repo_root)
     errors: list[str] = []
     warnings: list[str] = []
@@ -842,6 +1558,11 @@ def run_all_checks(repo_root: Path, cfg: dict[str, Any]) -> tuple[list[str], lis
     check_layout_and_hygiene(repo_root, cfg, tracked, errors)
     check_tree_bidirectional_sync(repo_root, cfg, errors)
     check_markdown_links_budgets_and_antilog(repo_root, cfg, errors, warnings)
+    check_adr_index_and_superseded_sync(repo_root, cfg, errors)
+    check_progress_structure_placeholders_and_shas(repo_root, cfg, errors)
+    check_tasks_and_specs_lifecycle_and_links(repo_root, cfg, errors)
+    check_ideas_structure(repo_root, cfg, errors)
+    check_tree_archive_status_sync(repo_root, cfg, errors)
     return errors, warnings
 
 
