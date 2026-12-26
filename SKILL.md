@@ -29,7 +29,7 @@ description: >-
      - **基线总 Spec + 轻量增量 Spec（`docs/specs/`）**：基线主 Spec 写清产品规格、Milestone/Step 规划与可量化 DoD，定稿后非大版本/合并需求不动；新 Feature、架构小改造或改变故障语义的复杂修复**优先新建 50~120 行轻量增量专项 Spec**（头部标明所属基线与状态），不硬揉几百行基线大 Spec，满足任一合并门槛（见 **Mode C-2**）后合入基线；
      - **架构决策（`docs/adr/`）**：只追加不改写，记录为何选 A 否决 B（旧篇在头部与 `adr/README.md` 双向标 `Superseded`/已被取代原文留档）；
      - **运维与验收手册（`docs/runbook/`，对应 Ops）**：只沉淀可重复执行的构建、发版、监控、验收与排障 SOP，复杂项目可按主题拆多篇（严禁堆积一次性历史验收流水）；
-     - **项目总览 `README.md`**：仅作顶层简介与导航（`≤ 120` 行 / `≤ 6 KiB`，禁直链 `docs/research/`、`docs/references/`、`docs/archive/` 单文件，**严禁充当影子 `TREE.md`**）。
+     - **项目总览 `README.md`（面向人类读者）**：用于对外项目简介、使用说明与顶层导航——**默认不限制行数与字节数**（按需可在 `.docguard.json` 开启），但仍受 0 断链守卫与冷归档防清单化保护（默认禁直链 `docs/research/`、`docs/references/`、`docs/archive/` 单文件，**严禁充当影子 `TREE.md`**）。
    - **想法漏斗（`docs/IDEAS.md`，按需建置，人机权责分明）**：
      - 回答**“做不做”**的一行一条收件箱（`IDEA-001` 编号，状态 `inbox` / `assessing` / `go` / `parked` / `killed` + 来源锚点）；
      - **人 + Agent 均可追加 `inbox`**（5 秒低摩擦捕获瞬时灵感、审查次要隐患、Spec 刻意排除的非目标，绝不塞进 `PROGRESS.md` 或烂在聊天里）；启动调研即改 `assessing` 并外链 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)）；**`go` / `parked` / `killed` 终态拍板权归人**（Agent 不得擅自改 `go` 开工或把人的想法标 `killed`）。

@@ -17,13 +17,13 @@
 
 ## 2. 自动化门禁（机械守卫优先于文字记忆）
 - 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`；项目构建/测试：`{{VERIFY_CMD}}`；可选钩子：`./scripts/install-git-hooks.sh`（提交前）· `./scripts/install-agent-hooks.sh`（会话结束前 `Stop` 拦截）。
-- 根目录与 `docs/` 白名单、`AGENTS.md`/`CORE.md`/`PROGRESS.md`/`README.md` 预算、`TREE.md` 双向同步、活跃 Spec 合并提醒、0 断链与反流水账已由守卫脚本机械拦截；代码架构与安全边界同步落入项目原生单测。
+- 根目录与 `docs/` 白名单、`AGENTS.md`/`CORE.md`/`PROGRESS.md` 预算、`TREE.md` 双向同步、活跃 Spec 合并提醒、0 断链与反流水账已由守卫脚本机械拦截；代码架构与安全边界同步落入项目原生单测。
 
 ## 3. 自动化无法替代的工程判断与经验沉淀
 - **全场景契约与单一索引红线**：**无论任何任务场景（代码开发、调研分析、外部文档归档、笔记梳理或配置调整），均无例外遵守全仓契约**——
   - 改协议、Schema、目录或核心接口前先就地更新 `INTERFACE_CONTRACTS.md` / `TREE.md`；重大折衷与否决方案先落 `docs/adr/NNNN-*.md`；
   - 新增或迁移文档严禁平铺在 `docs/` 一级目录（受管文件除外）或自造野目录：竞品对比、技术调研与外部原件统一入 `docs/research/`；瞬时想法与非当前范围遗留项追加 1 行至 `docs/IDEAS.md`（`inbox` 人机均可录，终态 `go/parked/killed` 由人拍板）；
-  - 全部文件统一登记 `docs/TREE.md` 并附检索导向一句话摘要；**`README.md` 仅作顶层总览导航，严禁充当逐文件清单**。
+  - 全部文件统一登记 `docs/TREE.md` 并附检索导向一句话摘要；**`README.md` 面向人类做项目简介与顶层导航（不限篇幅），严禁充当逐文件清单**。
 - **小步串行、先核 Spec 与实时刷新**：
   - 大任务拆小步串行推进，派活带可执行 DoD；验收必须先逐条核对 Spec 功能达成与强断言测试覆盖，再看测试绿灯与截图；
   - 新 Feature 或复杂修复优先在 `docs/specs/` 写轻量增量 Spec 而非硬揉基线大 Spec；

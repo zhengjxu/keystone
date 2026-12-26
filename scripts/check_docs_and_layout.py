@@ -115,8 +115,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "ui",
     ],
     "readme_warn_ratio": 0.8,
-    "readme_max_lines": 120,
-    "readme_max_bytes": 6144,
+    "readme_max_lines": 0,
+    "readme_max_bytes": 0,
     "readme_banned_link_prefixes": [
         "docs/research/",
         "docs/references/",
@@ -534,6 +534,15 @@ def check_tree_bidirectional_sync(
             )
 
 
+def _format_budget_parts(line_count: int, max_lines: int, byte_count: int, max_bytes: int) -> str:
+    parts: list[str] = []
+    if max_lines > 0:
+        parts.append(f"{line_count}/{max_lines} lines")
+    if max_bytes > 0:
+        parts.append(f"{byte_count}/{max_bytes} B")
+    return ", ".join(parts)
+
+
 def check_markdown_links_budgets_and_antilog(
     repo_root: Path,
     cfg: dict[str, Any],
@@ -639,8 +648,9 @@ def check_markdown_links_budgets_and_antilog(
                     if readme_max_bytes > 0:
                         ratios.append(len(raw) / readme_max_bytes)
                     pct = max(ratios) * 100.0
+                    budget_str = _format_budget_parts(len(lines), readme_max_lines, len(raw), readme_max_bytes)
                     warnings.append(
-                        f"`README.md` is at {pct:.0f}% of budget ({len(lines)}/{readme_max_lines} lines, {len(raw)}/{readme_max_bytes} B). "
+                        f"`README.md` is at {pct:.0f}% of budget ({budget_str}). "
                         "Keep per-file catalogs in `docs/TREE.md` rather than duplicating them in `README.md`."
                     )
             if banned_prefixes:
@@ -689,8 +699,9 @@ def check_markdown_links_budgets_and_antilog(
                     if max_bytes > 0:
                         ratios.append(len(raw) / max_bytes)
                     pct = max(ratios) * 100.0
+                    budget_str = _format_budget_parts(len(lines), max_lines, len(raw), max_bytes)
                     warnings.append(
-                        f"`AGENTS.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
+                        f"`AGENTS.md` is at {pct:.0f}% of budget ({budget_str}). "
                         "Check if any older prose rules can be moved into mechanical tests."
                     )
 
@@ -721,8 +732,9 @@ def check_markdown_links_budgets_and_antilog(
                     if max_bytes > 0:
                         ratios.append(len(raw) / max_bytes)
                     pct = max(ratios) * 100.0
+                    budget_str = _format_budget_parts(len(lines), max_lines, len(raw), max_bytes)
                     warnings.append(
-                        f"`docs/CORE.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
+                        f"`docs/CORE.md` is at {pct:.0f}% of budget ({budget_str}). "
                         "Keep the project charter concise so L0 must-read stays lightweight."
                     )
 
@@ -765,8 +777,9 @@ def check_markdown_links_budgets_and_antilog(
                     if max_bytes > 0:
                         ratios.append(len(raw) / max_bytes)
                     pct = max(ratios) * 100.0
+                    budget_str = _format_budget_parts(len(lines), max_lines, len(raw), max_bytes)
                     warnings.append(
-                        f"`docs/PROGRESS.md` is at {pct:.0f}% of budget ({len(lines)}/{max_lines} lines, {len(raw)}/{max_bytes} B). "
+                        f"`docs/PROGRESS.md` is at {pct:.0f}% of budget ({budget_str}). "
                         "Consider running Mode C-1: archive completed milestone logs to `docs/archive/` and fold them into the Milestone Summary table."
                     )
 

@@ -20,7 +20,7 @@
 
 | 文档 / 范围 | 默认机械规则 | 设计原因 |
 | :--- | :--- | :--- |
-| `README.md` | **80% 温和提醒**；**100% 硬拦截**（默认 `> 120` 行或 `> 6,144` B）；禁止直链 `docs/research/`、`docs/references/`、`docs/archive/` 下的单文件 | 防止 `README.md` 演变成重复维护的影子 `TREE.md` |
+| `README.md`（面向人类） | **默认不限制总行数/总字节**（`readme_max_lines = 0`、`readme_max_bytes = 0`，按需可在 `.docguard.json` 开启）；仍受 0 断链与默认禁直链 `docs/research/`、`docs/references/`、`docs/archive/` 单文件守卫 | `README.md` 面向人类读者，允许充分写清产品价值与使用指南，同时防止演变成重复维护的影子 `TREE.md` |
 | `AGENTS.md`（L0 必读） | **80% 温和提醒**（`≥ 120` 行或 `≥ 8,192` B）；**100% 硬拦截**（`> 150` 行或 `> 10,240` B） | 每次会话默认全量注入；适配中文 UTF-8 复杂项目红线与渐进披露路由，同时守死防膨胀上限 |
 | `docs/CORE.md`（L0 必读，可选建置） | 存在时启用：**80% 温和提醒**（`≥ 80` 行或 `≥ 4,915` B）；**100% 硬拦截**（`> 100` 行或 `> 6,144` B） | 宪章作为 L0 必读须保持精炼（使命、核心原则、价值观、长期非目标），架构图归 `ARCHITECTURE.md` |
 | `docs/PROGRESS.md`（L1 驾驶舱） | **80% 温和提醒**（`≥ 240` 行或 `≥ 13,107` B）；**100% 硬拦截**（`> 300` 行或 `> 16,384` B）；单行 `≤ 600` B | 顶部 10~15 行「驾驶舱速览」+ 全部 Milestone 总览 + 活跃区 + 近 8 条交接；满 80% 走 Mode C-1 归档折叠 |
@@ -46,7 +46,7 @@
 | `agents_max_lines` / `agents_max_bytes` | `int` | 调整 `AGENTS.md` 预算（默认 `150` 行 / `10240` B，设 `0` 关闭） |
 | `core_max_lines` / `core_max_bytes` | `int` | 调整 `docs/CORE.md` 预算（默认 `100` 行 / `6144` B，设 `0` 关闭） |
 | `max_active_specs` | `int` | 调整 `docs/specs/` 活跃 Spec 软警告阈值（默认 `4`，设 `0` 关闭） |
-| `readme_max_lines` / `readme_max_bytes` / `readme_banned_link_prefixes` | `int` / `string[]` | 调整 `README.md` 反清单化预算与禁止直链的冷归档目录前缀（设 `0` / `[]` 关闭） |
+| `readme_max_lines` / `readme_max_bytes` / `readme_banned_link_prefixes` | `int` / `string[]` | 可选为 `README.md` 启用行数/字节上限（默认均为 `0` 即不限）或调整禁止直链的冷归档目录前缀（设 `[]` 关闭） |
 | `source_roots` / `two_level_source_roots` | `string[]` | 配置需登记进 `TREE.md` 的源码根与二级子系统目录（默认仅 `["Sources"]` 检二级） |
 | `extra_ignored_dir_names` | `string[]` | 额外跳过目录（如 `.cache`、`vendor`） |
 | `archive_prefixes` / `archive_paths` | `string[]` | 扩充免体积限制的冷归档目录或单文件 |
@@ -86,7 +86,7 @@
 | `docs/CORE.md`（若有） | 使命愿景、核心原则、价值观与阶段权衡、明确长期非目标；≤ 100 行 / ≤ 6 KiB | 混入架构图或接口细节，或与 `AGENTS.md` 重复抄写 |
 | `docs/ARCHITECTURE.md`（若有） | 系统全景图 / 数据流、子系统边界表、演进蓝图 | 混入产品价值观或流水账 |
 | `docs/IDEAS.md`（若有） | 一行一条表格（编号/想法/状态/来源/日期），写明 `inbox` 人机可录、终态由人拍板 | 想法落地或放弃后长期停在 `inbox` 不流转 |
-| `README.md` | 顶层项目简介、导航链接与快速验证命令，含防清单化注释，不重复列举逐个文档 | 膨胀成影子 `TREE.md`，与 `docs/TREE.md` 长期漂移 |
+| `README.md` | 面向人类的项目简介、架构/用法说明、快速验证与顶层导航（默认不限篇幅，不重复维护全仓逐文件清单） | 演变成影子 `TREE.md` 与 `docs/TREE.md` 长期漂移，或存在断链 |
 | `docs/TREE.md` | 当前版本号、从热到冷分层索引、**每条带检索导向一句话摘要**、冷归档按 Spec/Task 标签分栏、模块边界表 | 漏登 `.docguard.json`、摘要空泛无法判断何时阅读，或按需空目录误留裸反引号 |
 | `docs/PROGRESS.md` | **顶部 10~15 行「驾驶舱速览」**、全部 Milestone 总览表（含归档链接与真实短 SHA）、活跃执行区、近 8 条滚动交接、无损历史指针（`git show <sha>`） | 留下「见提交」/「TBD」占位符、忘了随 `docs/tasks/` 同步刷新顶部驾驶舱或单行超 600 B |
 | `docs/INTERFACE_CONTRACTS.md` | §1 权威源码映射表、跨进程协议/错误码、外部宿主怪癖；无抄码块、无变更台账标题 | 仍残留旧接口变更台账标题或围栏代码定义 |
