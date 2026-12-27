@@ -1,7 +1,7 @@
 <!-- 单一文件索引在 docs/TREE.md，受 scripts/check-docs-and-layout.py 机械守卫；本文件面向人类读者做项目介绍与顶层导航，严禁维护全仓逐文件清单 -->
 # context_infra
 
-> 当前版本：`v0.1`（M0 契约与规格已封板，M1 伴生站开发中）· 克制的**工程记忆专属伴生文档框架**（Go 单二进制）——**人读网站，Agent 读 Markdown**。
+> 当前版本：`v0.1`（M1 伴生站已验收，M2 本地秒搜与离线导出开发中）· 克制的**工程记忆专属伴生文档框架**（Go 单二进制）——**人读网站，Agent 读 Markdown**。
 
 `context_infra` 将单个代码仓库内的纯 Markdown 工程记忆（`AGENTS.md`、`CORE`、`PROGRESS`、`TREE`、`IDEAS`、`ARCHITECTURE`、`INTERFACE_CONTRACTS`、`specs/`、`adr/`、`tasks/`、`runbook/`、`archive/`）**零改造、零 Frontmatter、零外部运行时依赖**地呈现为干净顺手的本地伴生网站与离线静态站，并将同一套 **Context 防腐蚀机械守卫**与**统一 Agent Skill**（承接并升级 `repo-contracts-guard`）收口在同一底座中。
 
