@@ -4,9 +4,9 @@
 > **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 触发 Mode C-1 归档折叠）；未验证严禁标 `DONE`。
 
 ## 驾驶舱速览（10 秒看清全局）
-- **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `c0f08ae`）· **M0–M2 伴生站已获用户终验通过**，**M3-A 基础守卫已完成（`c0f08ae`）**，正在推进 **M3-B（状态同步守卫 + `check` CLI / Stop Hook）**
-- **正在进行（AI 在干啥）**：协作任务 `fm_c92031c17904` 已完成 M3-A（Codex 5 轮 0 遗留，覆盖率 99.4%），现派 Claude Code 推进 **M3-B（`m3b_guard_sync_and_cli`）**——ADR/PROGRESS/tasks/specs/IDEAS/TREE 状态语义同步 + `context-infra check` / `--hook` 接入与双轨对拍单测
-- **等我介入（待拍板 / 待验收）**：暂无阻塞项；M3 按 M3-B → M3-C 两步自动推进，完成后进入 `m3_user_accept_and_m4_gate` 请你终验并拍板 M4
+- **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `2fd6cfd`）· **M3-A/B 原生 `check` 守卫与 Stop Hook 已全部过审落盘**（`c0f08ae`、`2fd6cfd`），正在推进最后一步 **M3-C（`internal/scaffold` + `init` 骨架）**
+- **正在进行（AI 在干啥）**：协作任务 `fm_c92031c17904` 按务实提速档（Codex 最多 2 轮、聚焦 P2+）推进 **M3-C（`m3c_scaffold_init`）**——Claude Code 实现 `go:embed` 15 项骨架模板与 `context-infra init`，完工后送审并进入四仓终验
+- **等我介入（待拍板 / 待验收）**：暂无阻塞项；M3-C 审完与四仓实测后即进入 `m3_user_accept_and_m4_gate` 请你终验并拍板 M4
 - **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 任务单](tasks/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
@@ -34,7 +34,7 @@
 ## 3. 当前活跃执行区（热区 — 结项走 Mode C-1 原文迁 `docs/archive/` 并折叠进 §2）
 
 ### M3 活跃任务（协作任务 `fm_c92031c17904`，详见 [docs/tasks/m3-check-and-init.md](tasks/m3-check-and-init.md)）
-- **M3 原生守卫与冷启动**（M3-B 进行中）：`m3_align_spec` ✅ → **M3-A**（`c0f08ae`）✅ → 正在执行 **M3-B**（状态同步/`check` CLI/Stop Hook + Codex 审查）→ 后续 M3-C（`internal/scaffold`/`init` + 审查）→ `m3_verify`（四仓对拍）→ `m3_user_accept_and_m4_gate`。
+- **M3 原生守卫与冷启动**（M3-C 进行中）：`m3_align_spec` ✅ → **M3-A**（`c0f08ae`）✅ → **M3-B**（`2fd6cfd`）✅ → 正在执行 **M3-C**（`internal/scaffold`/`init` + Codex 2 轮务实审查）→ `m3_verify`（四仓对拍与 `init→check→dev` 实测）→ `m3_user_accept_and_m4_gate`。
 
 ---
 
