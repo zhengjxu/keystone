@@ -1,7 +1,7 @@
 # M3 执行任务单：Go 原生 `check` 守卫与 `init` 冷启动骨架
 
 > **文档状态**：`[活跃 · 进行中]`  
-> **锚定规格与契约**：[v0.1 基线 Spec（F5 / DoD-5）](../specs/v0.1-context-infra-spec.md) · [现行接口契约](../INTERFACE_CONTRACTS.md) · [系统架构](../ARCHITECTURE.md) · [进度驾驶舱](../PROGRESS.md) · [全仓索引](../TREE.md)
+> **锚定规格与契约**：[v0.1 基线 Spec（F5 / DoD-5）](../specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](../specs/v0.1-m3-check-init-spec.md) · [现行接口契约](../INTERFACE_CONTRACTS.md) · [系统架构](../ARCHITECTURE.md) · [进度驾驶舱](../PROGRESS.md) · [全仓索引](../TREE.md)
 
 ---
 
@@ -11,13 +11,13 @@
   1. **对标基线**：直接以 2026-12-27 最新版 `repo-contracts-guard` 守卫脚本与 15 份模板为功能基线（`AGENTS.md` 预算 `12 KiB`、`docs/specs/README.md` 豁免、全量剥离 HTML 注释、大小写无关外链协议跳过）；开发期只读参考，绝不修改本机全局 Skill 目录；
   2. **`init` 不再拷贝 Python 脚本**：新仓生成的 `AGENTS.md` 与钩子指引直接指向单二进制 `context-infra check`，同时 `check` 100% 兼容旧仓 `.docguard.json`；
   3. **范围克制**：伴生站读取 `.docguard.json`（`extra_allowed_docs_subdirs` / `archive_prefixes`）已记入 [IDEAS.md](../IDEAS.md)（`IDEA-006`），不塞入 M3；
-  4. **小步串行分工**：全栈实现由 Claude Code **新会话**承接，Codex（`codex:01a2b545-3bcc-77c3-98c1-f745f869ddaf`）按 M3-A / M3-B / M3-C 三对逐段只读审查（单问题 ≤ 3 轮上限），总控负责文档、文案、验证与原子提交。
+  4. **小步串行分工**：协作任务 `fm_c92031c17904`，全栈实现由 Claude Code **新会话**（`claude:e6b3a712-34d5-4a90-b10c-e77359f70b50`）承接，Codex（`codex:01a2b545-3bcc-77c3-98c1-f745f869ddaf`）按 M3-A / M3-B / M3-C 三对逐段只读审查（单问题 ≤ 3 轮上限），总控独占 `docs/` 与原子提交并在每对通过后及时同步 `TREE.md`。
 
 ---
 
-## 2. 9 节点小步推进清单
-- [ ] **Step 1 · `m3_align_spec`**（Claude Code 新会话只读 → 总控落 `docs/specs/v0.1-m3-check-init-spec.md` 与契约更新）：对齐 Go RE2 正则兼容、包边界、`go/types` 写盘守卫扩展与 15 份骨架模板清单。
-- [ ] **Step 2–3 · M3-A `m3a_guard_core` + `m3a_guard_core_review`**：`internal/guard` 配置加载与 `extra_*` 合并、HTML 注释/表格/链接解析、Harness 软链、目录白名单/深度/Git 追踪违禁文件、`TREE.md` 双向同步、0 断链、预算与反抄码/反流水账 + 合成测试矩阵。
+## 2. 9 节点小步推进清单（`fm_c92031c17904`）
+- [x] **Step 1 · `m3_align_spec`**（已完成）：与 Claude 新会话对齐 5 项疑点与 6 项细节裁决，落盘 [v0.1-m3-check-init-spec.md](../specs/v0.1-m3-check-init-spec.md) 与 [INTERFACE_CONTRACTS.md](../INTERFACE_CONTRACTS.md) §5。
+- [ ] **Step 2–3 · M3-A `m3a_guard_core` + `m3a_guard_core_review`**（进行中）：`internal/guard` 底座、配置严格解析、归档状态判定、HTML 注释/表格/链接解析、Harness 软链、布局/追踪卫生、`TREE.md` 双向同步、0 断链（含仓外仅 `Stat` 例外）、预算与反抄码/反流水账 + `go/types` 子进程守卫升级。
 - [ ] **Step 4–5 · M3-B `m3b_guard_sync_and_cli` + `m3b_guard_sync_review`**：ADR 双向与 `Superseded` 同步（修复无状态列边界）、`PROGRESS.md` 占位符/近 8 条/`git cat-file --batch-check` SHA 校验、`tasks`/`specs` 归档与可迁移链接、`IDEAS.md` 校验、`TREE.md` 归档同步；接入 `context-infra check` 与 `--hook antigravity-stop|claude-stop` + Python 双轨对拍单测。
 - [ ] **Step 6–7 · M3-C `m3c_scaffold_init` + `m3c_scaffold_review`**：`internal/scaffold`（`go:embed` 骨架模板、默认不覆盖、`--force`、安全软链、`init → check` 一次全绿强断言）+ `context-infra init` 接入 + `go/types` 写盘守卫精确白名单升级。
 - [ ] **Step 8 · `m3_verify`**（总控）：四仓（`28.context_infra`、`25.agent_bridge`、`22.project_manage`、`ole-alert-governance`）只读双轨对拍与文件哈希校验 + 空白仓 `init → check → dev` 实测 + 勾选 DoD-5 + Mode C-1 归档本任务单 + 原子提交。
@@ -26,4 +26,5 @@
 ---
 
 ## 3. 实时推进记录
-- **2026-12-27**：M0–M2 获用户终验通过并结案 `fm_b0ad9175d51b`；M3 9 步拆解与 4 项口径获批；已将本仓 `scripts/check-docs-and-layout.py` 同步至 12-27 基线并登记 `IDEA-006`；等待用户在 Claude Desktop 为 `28.context_infra` 新建独立会话后创建 M3 协作任务并启动 `m3_align_spec`。
+- **2026-12-27**：M0–M2 获用户终验通过并结案 `fm_b0ad9175d51b`；M3 9 步拆解、4 项基础口径与 5 项技术对齐口径均获用户批准；已建协作任务 `fm_c92031c17904` 绑定新 Claude 会话 `claude:e6b3a712-34d5-4a90-b10c-e77359f70b50`。
+- **2026-12-27**：`m3_align_spec` 完成，总控敲定 6 项工程边界（Hook 子目录向上找 `.git`、`--force` 保护 `.gitignore`、未知配置键与 git 故障发 WARN、数字字符串配置退出 2、总控独占 `docs/TREE.md` 逐段提交），落盘增量 Spec 与契约 §5，解锁并启动 M3-A（`m3a_guard_core`）。

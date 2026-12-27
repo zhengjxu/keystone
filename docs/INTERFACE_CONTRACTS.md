@@ -8,13 +8,14 @@
 
 | 契约域 | 规划源码路径 | 接口边界与机械守卫 |
 | :--- | :--- | :--- |
-| CLI 命令与退出码 | `cmd/context-infra`（M1+M2 已落盘） | 路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫与 `go/types` 写盘守卫（全仓仅 `build.go` 许 `Root.Mkdir`/`Root.OpenFile`/`File.Write`、`build_rename.go` 许 `Syscall6`/`BytePtrFromString`，禁用 `Root.Remove`） |
+| CLI 命令与退出码 | `cmd/context-infra`（M1+M2 已落盘，M3 接入 `check`/`init`） | 路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫与 `go/types` 写盘/子进程守卫（仅 `build.go`/`build_rename.go`/`scaffold/write.go` 可写盘，仅 `main.go`/`guard/git.go` 可启子进程，全仓禁 `Root.Remove`） |
 | 仓库扫描与语义模型 | `internal/model`（已落盘） | `Scan(*os.Root, name) -> Site`：只读扫描与共享 Goldmark AST 行内/引用解析，严禁 renderer、`html/template`、`net/http` |
 | 渲染与静态产物生成 | `internal/render`（M1+M2 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产隔离副本与 `_ci/search-index.js`） |
 | 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + 同源 `data-version` 注入 + SSE |
 | 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
-| 机械守卫与冷启动 | `internal/guard` / `internal/scaffold`（M3 门控） | 100% 兼容 `.docguard.json`，M2 伴生站验收后再拍板启动 |
-| 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M2 验收后再拍板启动 |
+| 机械守卫引擎 | `internal/guard`（M3 启动） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 12-27 版 `.docguard.json` |
+| 仓库冷启动骨架 | `internal/scaffold`（M3 启动） | `Init(root, Options) -> Result`：仅标准库+`embed`、禁 `net*`，内嵌 12-27 基线精简骨架（不拷 Python 脚本），写盘收口 `write.go` |
+| 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M3 验收后再拍板启动 |
 
 ---
 
@@ -24,8 +25,8 @@
 | :--- | :--- | :--- | :--- |
 | `context-infra dev` | `--repo <dir>`（默认 `.`）、`--addr <host:port>`（默认 `127.0.0.1:4173`）、`--open` | 启动本地回环热更新伴生站（`Host` 校验 + 500ms 双快照轮询）；对目标仓严格只读 | `0` 正常退出；`1` 运行错误；`2` 参数非法 |
 | `context-infra build` | `--repo <dir>`（默认 `.`）、`--out <dir>`（**必填**） | 导出零 CDN、全相对路径、支持 HTTP 与 `file://` 的静态站；仅向通过 Fail-Closed 核验的 `--out` 原子发布 | `0` 成功（含新站生效但旧目录有残留并 stderr 告警）；`1` 失败/取消/安全拒绝/停在中途；`2` 参数非法或缺失 `--out` |
-| `context-infra check` | `--repo <dir>`、`--config <path>`、`--hook <antigravity-stop\|claude-stop>`（M3 门控） | 执行目录、预算、`TREE.md` 双向同步、0 断链与 ADR 同步守卫；严格只读 | CLI：`0` 通过、`1` 拦截、`2` 参数错；Hook 输出 JSON 退出 `0` |
-| `context-infra init` | `--repo <dir>`、`--name <name>`、`--version <v0.1>`、`--force`（M3 门控） | 生成工程记忆契约骨架与软链；默认跳过已有文件不覆盖 | `0` 成功；`1` 写入冲突或失败；`2` 参数非法 |
+| `context-infra check` | `--repo <dir>`（省略时向上找 `.git`，Hook 取 `cwd`/`workspacePaths[0]` 再向上找）、`--config <path>`、`--hook <antigravity-stop\|claude-stop>` | 执行目录、预算、`TREE.md` 双向、0 断链与状态同步守卫；严格只读（相对链接越界/绝对路径仅 `Stat` 不读内容） | CLI：`0` 通过、`1` 违规/失败、`2` 参数或配置错；Hook 恒退出 `0` 输出 JSON（仅参数错退出 `2`） |
+| `context-infra init` | `--repo <dir>`（默认 `.`，不向上找）、`--name <name>`、`--version <vX.Y[.Z]>`、`--force` | 生成 15 项精简骨架与软链（不拷 Python 脚本）；默认跳过已有文件，`--force` 仍拒覆已有普通文件 `CLAUDE/GEMINI.md` 与 `.gitignore` | `0` 成功；`1` 冲突或写入失败；`2` 参数非法 |
 
 ---
 
@@ -73,3 +74,12 @@
 - **零外网 CDN 与 CSP 守卫**：全页启用 `<meta>` CSP（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`）；`dev` 模式因浏览器对响应头与 `<meta>` 取交集，两者均附 `connect-src 'self'` 给 SSE，`build` 不含该项。
 - **启动一致性与资产校验**：`dev` 首次构建后复核快照，若文件持续变动最多重试 5 次后清晰报错退出 `1`；所有脚本均为外部 `<script>`（禁内联脚本）；自动化测试核验 HTML/CSS 零外网资源与 `mermaid@11.17.2` `.gz` 解压 SHA-256。
 - **零回写与只读安全**：`dev`、`build`（源仓侧）与 `check` 对目标仓库严格只读，验收测试通过运行前后源仓文件哈希比对守死。
+
+---
+
+## 5. M3 `check` 与 `init` 专项契约（详情见 `docs/specs/v0.1-m3-check-init-spec.md`）
+- **仓外与绝对路径链接例外（仅 `check`）**：`check` 读文档与遍历严格限于仓库根（`docs/` 内指向仓外的文件软链报硬错误，绝不读取）；仅在验证相对 Markdown 链接（含 `../` 越界兄弟仓与绝对路径如 `/a/b.md`）时允许仅调用 `os.Stat` 判存在、绝不读内容。`dev`/`build` 无此例外。
+- **`.docguard.json` 与正则边界**：键名严格区分大小写，类型错/非 UTF-8/BOM/缺 `pattern`/非法 RE2 正则一律退出 `2`；`extra_*` 与主字段固定先覆写后合并去重；未知键报 WARN；内置规则用 Go 精确扫描器/Unicode 边界复刻 12-27 基线，用户自定义正则按 Go RE2 语义执行。
+- **受限 `git` 与无状态列 ADR**：`internal/guard/git.go` 仅调用 `ls-files -z`、`rev-parse --is-shallow-repository`、`cat-file --batch-check`，并强制注入 `GIT_NO_LAZY_FETCH=1` 与 `GIT_OPTIONAL_LOCKS=0`；无状态列的 `adr/README.md` 表格计入登记但不做状态同步。
+- **Stop Hook 协议**：支持 `antigravity-stop`（`decision:"continue"`）与 `claude-stop`（`decision:"block"`）；`SKIP_DOC_GUARDS=1` 放行；进入 Hook 后所有配置错与检查异常均输出关闭 HTML 转义的拦截 JSON 并退出 `0`（仅参数非法退出 `2`）。
+- **`init` 写盘与保护契约**：先整体预检再写盘（冲突零写入退出 `1`）；空白仓生成 15 项骨架后一次通过 `context-infra check`；`--force` 永不覆盖已有普通文件 `CLAUDE.md`/`GEMINI.md`（报错拒覆）与 `.gitignore`（跳过），且 `docs/specs/` 已有非 `README.md` 规格时不重复生成基线 Spec。

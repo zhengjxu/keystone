@@ -23,7 +23,8 @@
 | :--- | :---: | :--- |
 | `docs/INTERFACE_CONTRACTS.md` | 现行 · 改接口必读 | 调整 `init`/`dev`/`build`/`check` CLI 契约、纯 Markdown 解析规则、`.docguard.json` 兼容或静态导出不变量前必读 |
 | `docs/ARCHITECTURE.md` | 现行 · 动架构时读 | 调整 Go 包拓扑、嵌入式前端资产、只读安全边界或数据流时读（纯技术架构蓝图） |
-| `docs/specs/v0.1-context-infra-spec.md` | 现行基线 · 已拍板 | 开发或验收 `v0.1` 全部功能（F1–F6，本轮聚焦 M0–M2、M3/M4 门控待定）与 DoD 时必读 |
+| `docs/specs/v0.1-context-infra-spec.md` | 现行基线 · 已拍板 | 开发或验收 `v0.1` 全部功能（F1–F6，M0–M2 已验收、M3 进行中、M4 门控待定）与 DoD 时必读 |
+| `docs/specs/v0.1-m3-check-init-spec.md` | 增量现行 · M3 | 开发或审查 M3（Go 原生 `check` 35+1 规则、RE2/仓外链接例外、Stop Hook 与 `init` 15 项骨架/写盘保护）及双轨对拍时必读 |
 | `docs/runbook/acceptance.md` | 现行 · Ops | 执行本地门禁、安装双层钩子、双仓只读狗粮验收或发布前核查时读 |
 | `README.md` | 现行 · 对外总览 | 面向人类读者的项目简介、设计理念与顶层导航（不限篇幅，不充当逐文件清单） |
 

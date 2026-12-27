@@ -5,10 +5,9 @@
 
 ## 驾驶舱速览（10 秒看清全局）
 - **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `83824b9`）· **M0–M2 伴生站已获用户终验通过**（任务 `fm_b0ad9175d51b` 结案），正式启动 **M3（Go 原生 `check` 守卫 + `init` 冷启动骨架）**
-- **正在进行（AI 在干啥）**：已完成 M3 9 步小步拆解（获批）、同步本地守卫脚本至 12-27 基线、登记 `IDEA-006` 并建置首份任务单 [m3-check-and-init.md](tasks/m3-check-and-init.md)，等待新 Claude Code 会话就绪后发起 M3 协作任务
-- **等我介入（待拍板 / 待验收）**：
-  1. 在 Claude Desktop 为 `/Users/bytedance/Desktop/Repos/28.context_infra` 新建一个空白 Claude Code 会话（发一句任意消息如「待命」让 AgentBridge 识别到新会话），告知我即可立即建 M3 协作任务并启动 `m3_align_spec`
-- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 任务单](tasks/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
+- **正在进行（AI 在干啥）**：协作任务 `fm_c92031c17904` 已完成 `m3_align_spec` 并落盘 [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) 与契约 §5，正在推进 **M3-A（`m3a_guard_core`）**——Claude Code 新会话实现 `internal/guard` 底座、配置解析与基础守卫，完工后送 Codex 聚焦审查
+- **等我介入（待拍板 / 待验收）**：暂无阻塞项；M3 按 M3-A → M3-B → M3-C 三对小步自动推进，完成后进入 `m3_user_accept_and_m4_gate` 请你终验并拍板 M4
+- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 任务单](tasks/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
 
@@ -34,8 +33,8 @@
 
 ## 3. 当前活跃执行区（热区 — 结项走 Mode C-1 原文迁 `docs/archive/` 并折叠进 §2）
 
-### M3 活跃任务（详见 [docs/tasks/m3-check-and-init.md](tasks/m3-check-and-init.md)）
-- **M3 原生守卫与冷启动**（待新建 Claude Code 会话后发起协作任务）：拆为 `m3_align_spec` → M3-A（`internal/guard` 配置/布局/TREE/断链/预算 + 审查）→ M3-B（状态同步/`check` CLI/Stop Hook + 审查）→ M3-C（`internal/scaffold` 嵌入式骨架/`init` CLI + 审查）→ `m3_verify`（四仓只读对拍）→ `m3_user_accept_and_m4_gate`。
+### M3 活跃任务（协作任务 `fm_c92031c17904`，详见 [docs/tasks/m3-check-and-init.md](tasks/m3-check-and-init.md)）
+- **M3 原生守卫与冷启动**（M3-A 进行中）：`m3_align_spec` ✅ → 正在执行 M3-A（`internal/guard` 配置/布局/TREE/断链/预算 + Codex 审查）→ 后续 M3-B（状态同步/`check` CLI/Stop Hook + 审查）→ M3-C（`internal/scaffold`/`init` + 审查）→ `m3_verify`（四仓对拍）→ `m3_user_accept_and_m4_gate`。
 
 ---
 
