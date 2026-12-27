@@ -17,8 +17,8 @@ GOTOOLCHAIN=local go vet ./... && GOTOOLCHAIN=local go test -race -count=1 ./...
 CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags="-s -w" -o /tmp/context-infra ./cmd/context-infra
 /tmp/context-infra build --repo . --out /tmp/ctx-infra-out
 
-# 4) M3 完成后的原生守卫自检
-go run ./cmd/context-infra check --repo .
+# 4) M3 Go 原生守卫自检（与 Python 守卫双轨并跑）
+/tmp/context-infra check --repo .
 ```
 
 ---

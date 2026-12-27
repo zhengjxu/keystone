@@ -1,0 +1,93 @@
+# 构建、验证与发布验收手册
+
+> **用途**：只放可以重复执行的步骤与排障经验。一次性的验收记录写到任务单，结项后归档。
+
+---
+
+## 1. 日常门禁
+
+```bash
+context-infra check
+```
+
+构建与测试：（待填：本项目的构建、测试与静态检查命令）
+
+---
+
+## 2. 可选钩子
+
+两种钩子都调用 `context-infra check`，所以要先把 `context-infra` 放进 PATH。
+
+### 2.1 提交前检查
+
+把下面的内容保存为 `.git/hooks/pre-commit`，再运行 `chmod +x .git/hooks/pre-commit`。已有这个钩子时，把内容并进去，不要覆盖。
+
+```sh
+#!/bin/sh
+[ "${SKIP_DOC_GUARDS:-}" = 1 ] && exit 0
+command -v context-infra >/dev/null 2>&1 || { echo "找不到 context-infra，请先安装并加入 PATH" >&2; exit 1; }
+exec context-infra check --repo "$(git rev-parse --show-toplevel)"
+```
+
+找不到 `context-infra` 或检查出错误时，提交会被拦下。
+
+### 2.2 会话结束前检查
+
+Claude Code：并入 `.claude/settings.json`。
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v context-infra >/dev/null 2>&1 || { echo '{}'; exit 0; }; context-infra check --repo \"${CLAUDE_PROJECT_DIR:-.}\" --hook claude-stop",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Antigravity：并入 `.agents/hooks.json`，命令在 `.agents` 目录里运行。
+
+```json
+{
+  "context-infra": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "command -v context-infra >/dev/null 2>&1 || { echo '{}'; exit 0; }; context-infra check --repo .. --hook antigravity-stop",
+        "timeout": 15
+      }
+    ]
+  }
+}
+```
+
+检查出错误时拦下并列出改法；找不到 `context-infra` 或检查自身出故障时放行，不会卡住会话。
+
+### 2.3 临时跳过
+
+设置环境变量 `SKIP_DOC_GUARDS=1`，对两种钩子都有效，例如：
+
+```bash
+SKIP_DOC_GUARDS=1 git commit -m "wip"
+```
+
+---
+
+## 3. 发布前核验
+- [ ] 构建与全部测试通过，`context-infra check` 0 错误；有警告时已处理或写明原因。
+- [ ] 逐条核对[基线 Spec](../specs/{{SPEC_LINK}})与活跃增量 Spec 的验收标准。
+- [ ] 大版本收口时，已把验收过的增量 Spec 合入基线并归档原文。
+- [ ] [看板](../PROGRESS.md)、[想法收件箱](../IDEAS.md)、[架构决策](../adr/README.md)、[全仓索引](../TREE.md)、任务单与 Spec 状态都与现状一致。
+
+---
+
+## 4. 常见问题与排障
+- （待填：现象、原因与解决办法）

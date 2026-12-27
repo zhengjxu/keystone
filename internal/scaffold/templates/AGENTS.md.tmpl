@@ -1,0 +1,41 @@
+# {{NAME}} — 跨会话 / 跨 Harness 开发入口
+
+> 共用入口：`CLAUDE.md`、`GEMINI.md` 软链至此。
+
+## 1. 按需阅读（先读必读，再扫索引，命中才打开全文）
+- **L0 · 每次会话必读**：本文件 + [docs/CORE.md](docs/CORE.md)（使命、原则、长期非目标与裁决归属）。
+- **L1 · 接手任务先扫**：
+  1. [docs/PROGRESS.md](docs/PROGRESS.md) — 驾驶舱：当前焦点、待人工介入、里程碑、活跃任务与近 8 条交接。
+  2. [docs/TREE.md](docs/TREE.md) — 全仓索引：先看一句话摘要，再打开目标文件。
+  3. 专题索引：[docs/IDEAS.md](docs/IDEAS.md)（想法收件箱）· [docs/adr/README.md](docs/adr/README.md)（架构决策）· [docs/specs/README.md](docs/specs/README.md)（Spec 写法）。
+- **L2 · 命中任务再读**：
+  - 改接口、协议或 Schema 前：[docs/INTERFACE_CONTRACTS.md](docs/INTERFACE_CONTRACTS.md)；
+  - 动模块结构或数据流时：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
+  - 开发与验收：[基线 Spec](docs/specs/{{SPEC_LINK}})、活跃的增量 Spec、`docs/tasks/` 里的任务单、[验收与运维手册](docs/runbook/acceptance.md)；
+  - **冷归档区**：`docs/research/`、`docs/archive/` 与已被取代的 ADR 默认不读，只在回溯时按索引查阅。
+
+## 2. 自动化门禁（能用机器查的，不靠文字提醒）
+- 文档与目录：`context-infra check`。它检查目录布局、篇幅、断链、`docs/TREE.md` 登记、状态是否一致、看板里的占位符与提交号、归档位置。
+- 构建与测试：（待填：本项目的构建、测试与静态检查命令）。
+- 可选钩子：提交前与会话结束前自动检查，配置见[验收与运维手册](docs/runbook/acceptance.md)。
+
+## 3. 机器替代不了的工程判断
+- **文档先行，改完回刷**：
+  - 判断标准只有一条：改完之后，既有 Spec 是否还能完整、准确地描述系统。不能，就先写 Spec 再动手。
+  - 还没有定稿的基线时，先写基线 Spec；已有定稿的基线时，新增或改变行为要先写增量 Spec，不直接改基线正文。
+  - 改接口、架构、重大选型或运维流程，先更新对应的契约、架构、ADR 或手册，完成后再核对一遍。
+  - 只读问答、单次跑测、一两行微调，以及不改变 Spec 的缺陷修复与内部重构，不用新写 Spec，但仍要核对契约并补测试。
+- **三层分开写**：`docs/specs/` 只写目标行为、边界与验收标准；`docs/tasks/<topic>.md` 记录过程；[docs/PROGRESS.md](docs/PROGRESS.md) 只写现状概要与链接。
+- **每类内容只有一个去处**：
+  - `docs/` 一级目录只放受管文档，其余进入对应子目录；调研与外部原件放 `docs/research/`，临时想法在 [docs/IDEAS.md](docs/IDEAS.md) 加一行。
+  - 新增、移动或删除文件时，同步更新 [docs/TREE.md](docs/TREE.md)；`README.md` 写给人看，不当文件清单用。
+- **小步推进**：大任务拆成小步，每步写明可执行的验收标准；先逐条核对 Spec，再看测试是否通过；每完成一步就更新任务单。
+- **同类问题一次查完**：发现一处遗漏，立即检查同类。防止复发依次考虑：改类型或结构让错误写不出来 → 补自动检查，报错写清改法 → 都做不到才写成文字规则。
+- **项目红线**：（待填：机器查不了的安全、数据或审批红线）。
+
+## 4. 会话结束前交接
+1. 改过文档、目录或脚本，必须运行 `context-infra check` 并确认 0 错误；有警告就处理，或在交接里说明。改过代码，还要跑完 §2 的构建与测试。
+2. 需要提交时，按任务拆成独立的提交。先提交代码拿到真实的短 SHA，再更新看板。
+3. 核对这六处是否与现状一致：[docs/PROGRESS.md](docs/PROGRESS.md)、`docs/tasks/`、[docs/IDEAS.md](docs/IDEAS.md)、活跃 Spec、[docs/adr/README.md](docs/adr/README.md)、[docs/TREE.md](docs/TREE.md)。没有验证过的，不标 `DONE`。
+4. 任务结项后，任务单原文移到 `docs/archive/`，看板里只留一行。
+5. 大版本收口、活跃 Spec 超过 4 份，或新增量覆盖了旧增量时，把已验收的增量合入基线，原文移到 `docs/archive/`，并更新指向它的链接。

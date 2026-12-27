@@ -7,7 +7,7 @@
 - **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `2fd6cfd`）· **M3-A/B 原生 `check` 守卫与 Stop Hook 已全部过审落盘**（`c0f08ae`、`2fd6cfd`），正在推进最后一步 **M3-C（`internal/scaffold` + `init` 骨架）**
 - **正在进行（AI 在干啥）**：协作任务 `fm_c92031c17904` 按务实提速档（Codex 最多 2 轮、聚焦 P2+）推进 **M3-C（`m3c_scaffold_init`）**——Claude Code 实现 `go:embed` 15 项骨架模板与 `context-infra init`，完工后送审并进入四仓终验
 - **等我介入（待拍板 / 待验收）**：暂无阻塞项；M3-C 审完与四仓实测后即进入 `m3_user_accept_and_m4_gate` 请你终验并拍板 M4
-- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 任务单](tasks/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
+- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 归档单](archive/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
 
@@ -26,14 +26,14 @@
 | M0：项目初始化与契约定稿 | `DONE` | `aac2fab` | 目录契约、宪章、与 Claude Code 对齐并经用户拍板的 `v0.1` Spec/契约/架构（三仓验证冷区规则 0 误报）、Day-0 守卫全绿 |
 | M1：前端风格拍板 + Go 底座 + `dev` 伴生站 | `DONE` | `0ef0602`、`72bf9dd`、`3bd9986` | v2 风格冻结 + Go 底座（Codex 6 轮 `B-1`–`B-31` 全清）+ 嵌入式前端与本地 Mermaid（Codex 6 轮 `F-1`–`F-26` 全清）+ 9.8 MB 单二进制双仓 Chrome 截图与只读哈希实测全绿 |
 | M2：本地秒搜 + `build` 离线静态导出 | `DONE` | `83824b9` | `_ci/search-index.js` 5 档分层秒搜 + `build --out` 原子对换防误删（Codex 5 轮 `M2-1`–`M2-29` 全清、9.9 MB 单二进制、双仓 `dev`/根 HTTP/子路径/`file://` 6 场景 Chrome 截图与只读哈希全绿） |
-| M3：Go 原生 `check` 守卫 + `init` 骨架 | `IN_PROGRESS` | — | 9 节点小步拆解已拍板（M3-A 基础守卫 → M3-B 状态同步与 Stop Hook → M3-C `init` 骨架，详单见 [m3-check-and-init.md](tasks/m3-check-and-init.md)） |
+| M3：Go 原生 `check` 守卫 + `init` 骨架 | `IN_PROGRESS` | `c0f08ae`、`2fd6cfd` | 9 节点小步推进（M3-A/B/C 全部通过实测，详单归档于 [m3-check-and-init.md](archive/m3-check-and-init.md)） |
 | M4：统一 Skill 收口与端到端狗粮验收 | `PENDING` | — | **门控待定**：随 M3 拍板后启动（`skills/context-infra/` 承接升级 `repo-contracts-guard`） |
 
 ---
 
 ## 3. 当前活跃执行区（热区 — 结项走 Mode C-1 原文迁 `docs/archive/` 并折叠进 §2）
 
-### M3 活跃任务（协作任务 `fm_c92031c17904`，详见 [docs/tasks/m3-check-and-init.md](tasks/m3-check-and-init.md)）
+### M3 活跃任务（协作任务 `fm_c92031c17904`，详单已归档于 [docs/archive/m3-check-and-init.md](archive/m3-check-and-init.md)）
 - **M3 原生守卫与冷启动**（M3-C 进行中）：`m3_align_spec` ✅ → **M3-A**（`c0f08ae`）✅ → **M3-B**（`2fd6cfd`）✅ → 正在执行 **M3-C**（`internal/scaffold`/`init` + Codex 2 轮务实审查）→ `m3_verify`（四仓对拍与 `init→check→dev` 实测）→ `m3_user_accept_and_m4_gate`。
 
 ---

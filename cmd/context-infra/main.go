@@ -161,18 +161,3 @@ func openBrowser(url string) error {
 	}
 	return exec.Command(name, args...).Run()
 }
-
-func (c *command) init(args []string) int {
-	c.String("repo", ".", "目标仓库目录")
-	c.String("name", "", "项目名称")
-	c.String("version", "v0.1", "初始版本")
-	c.Bool("force", false, "覆盖已有文件")
-	if code, ok := c.parse(args); !ok {
-		return code
-	}
-	return c.notYet("M3")
-}
-
-func (c *command) notYet(milestone string) int {
-	return c.fail(exitFailure, "%s 尚未实现，将在 %s 提供", c.Name(), milestone)
-}

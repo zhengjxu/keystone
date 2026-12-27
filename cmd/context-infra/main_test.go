@@ -57,7 +57,8 @@ func TestExitCodes(t *testing.T) {
 		{"build --repo " + repo + " --out " + repo + "/site", 1, "它在源仓库里"}, {"build --repo " + repo + " --out=", 2, "--out"},
 		{"check --repo " + repo, 1, "FAIL"}, {"check --repo " + repo + "/missing", 1, "无法打开仓库目录"}, {"check --repo " + repo + " --config " + file, 2, "配置文件"},
 		{"check --repo " + repo + " --hook claude-stop", 0, `"block"`}, {"check --hook other", 2, "只支持"}, {"check --hook=", 2, "只支持"}, {"check x", 2, "多余的参数"},
-		{"init --name x --version v0.1 --force", 1, "M3"}, {"init --bad", 2, "bad"},
+		{"init --bad", 2, "bad"}, {"init x", 2, "多余的参数"}, {"init --repo=", 2, "--repo 不能为空"}, {"init --repo " + repo + "/missing", 1, "无法打开仓库目录"},
+		{"init --repo " + repo + " --version 1.0", 2, `版本 "1.0"`}, {"init --repo " + repo + " --name a*b", 2, `项目名 "a*b"`},
 	} {
 		var stdout, stderr strings.Builder
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 误启动服务时也能结束
@@ -454,8 +455,8 @@ func TestDevReportsUnreachableImages(t *testing.T) {
 
 // packages 登记全部的包，及其可以依赖的内部包。
 var packages = map[string][]string{
-	"cmd/context-infra": {"model", "render", "server", "guard"},
-	"internal/model":    {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {}, "internal/guard": {},
+	"cmd/context-infra": {"model", "render", "server", "guard", "scaffold"},
+	"internal/model":    {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {}, "internal/guard": {}, "internal/scaffold": {},
 }
 
 // 包依赖只能沿既定方向；第三方只有 Goldmark，model 只用它解析，不得产出 HTML。
@@ -487,8 +488,8 @@ func TestPackageBoundaries(t *testing.T) {
 			case !ok && strings.Contains(strings.Split(name, "/")[0], ".") &&
 				!((pkg == "internal/render" || pkg == "internal/model") && strings.HasPrefix(name, "github.com/yuin/goldmark")):
 				t.Errorf("%s 不得引入第三方依赖 %s", pkg, name)
-			case (pkg == "internal/model" || pkg == "internal/guard") && strings.HasPrefix(name, "net"):
-				t.Errorf("%s 只读本地文件，不得依赖 %s", pkg, name)
+			case (pkg == "internal/model" || pkg == "internal/guard" || pkg == "internal/scaffold") && strings.HasPrefix(name, "net"):
+				t.Errorf("%s 只处理本地文件，不得依赖 %s", pkg, name)
 			case pkg == "internal/model" && (name == "html/template" || strings.Contains(name, "goldmark/renderer")):
 				t.Errorf("model 只做扫描与解析，不得依赖 %s", name)
 			}
@@ -550,14 +551,16 @@ func exports(t *testing.T, fset *token.FileSet) types.Importer {
 	return importer.ForCompiler(fset, "gc", func(name string) (io.ReadCloser, error) { return os.Open(files[name]) })
 }
 
-// 目标仓库严格只读：全仓只有两个文件能写盘，另有两个文件能启动子进程。
-// build.go 只能经由目录句柄新建；对换与删除只能走 build_rename.go，那里只认单段名字；main.go 只用来打开浏览器，guard/git.go 只用来查询 git。
+// 全仓只有三个文件能写盘，另有两个文件能启动子进程；除了 init，对目标仓库严格只读。
+// build.go 只能经由目录句柄新建；对换与删除只能走 build_rename.go，那里只认单段名字；scaffold/write.go 只新建或就地改写，不能删除；main.go 只用来打开浏览器，guard/git.go 只用来查询 git。
 func TestOnlyBuildWritesToDisk(t *testing.T) {
 	allowed := []string{
 		"cmd/context-infra/build.go (*os.Root).Mkdir", "cmd/context-infra/build.go (*os.Root).OpenFile", "cmd/context-infra/build.go (*os.File).Write",
 		"cmd/context-infra/build_rename.go syscall.Syscall6", "cmd/context-infra/build_rename.go syscall.BytePtrFromString",
 		"cmd/context-infra/main.go os/exec.Command", "cmd/context-infra/main.go (*os/exec.Cmd).Run",
 		"internal/guard/git.go os/exec.CommandContext", "internal/guard/git.go (*os/exec.Cmd).Output",
+		"internal/scaffold/write.go (*os.Root).Mkdir", "internal/scaffold/write.go (*os.Root).OpenFile", "internal/scaffold/write.go (*os.File).WriteAt",
+		"internal/scaffold/write.go (*os.File).Truncate", "internal/scaffold/write.go os.Symlink",
 	}
 	fset := token.NewFileSet()
 	from := exports(t, fset)
@@ -598,7 +601,7 @@ func TestOnlyBuildWritesToDisk(t *testing.T) {
 	}
 	for _, f := range seen {
 		if !slices.Contains(allowed, f) {
-			t.Errorf("%s: 目标仓库严格只读，不得写盘或启动子进程；删除请用 removeDir、removeFile，查询 git 请用 guard 的 git", f)
+			t.Errorf("%s: 不得写盘或启动子进程；生成骨架请走 scaffold/write.go，删除请用 removeDir、removeFile，查询 git 请用 guard 的 git", f)
 		}
 	}
 	for _, f := range allowed {
