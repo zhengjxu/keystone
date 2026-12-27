@@ -13,7 +13,7 @@
 | 渲染与静态产物生成 | `internal/render`（M1+M2 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产隔离副本与 `_ci/search-index.js`） |
 | 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + 同源 `data-version` 注入 + SSE |
 | 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
-| 机械守卫引擎 | `internal/guard`（M3 启动） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 `0ca0b64d` 版 `.docguard.json` |
+| 机械守卫引擎 | `internal/guard`（M3-A 已落盘，M3-B 进行中） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 `0ca0b64d` 版 `.docguard.json` |
 | 仓库冷启动骨架 | `internal/scaffold`（M3 启动） | `Init(root, Options) -> Result`：仅标准库+`embed`、禁 `net*`，内嵌 12-27 基线精简骨架（不拷 Python 脚本），写盘收口 `write.go` |
 | 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M3 验收后再拍板启动 |
 
@@ -80,6 +80,6 @@
 ## 5. M3 `check` 与 `init` 专项契约（详情见 `docs/specs/v0.1-m3-check-init-spec.md`）
 - **仓外与绝对路径链接例外（仅 `check`）**：`check` 读文档与遍历严格限于仓库根（`docs/` 内指向仓外的文件软链报硬错误，绝不读取）；仅在验证相对 Markdown 链接（含 `../` 越界兄弟仓与绝对路径如 `/a/b.md`）时允许仅调用 `os.Stat` 判存在、绝不读内容。`dev`/`build` 无此例外。
 - **`.docguard.json` 与正则边界**：键名严格区分大小写（忽略 `$`/`_` 开头键），未知键、类型错/非 UTF-8/BOM/缺 `pattern`/非法 RE2 正则一律退出 `2`；支持 `tree_indexed_dirs`（默认 `["scripts"]`）；`extra_*` 与主字段固定先覆写后合并去重；内置规则用 Go 精确扫描器/Unicode 边界复刻 `0ca0b64d` 基线，用户自定义正则按 Go RE2 语义执行。
-- **受限 `git` 与无状态列 ADR**：`internal/guard/git.go` 仅调用固定枚举的 `ls-files -z`、`check-ignore -z --stdin`、`rev-parse --is-shallow-repository`、`cat-file --batch-check`，附 `-c core.fsmonitor=false`、`GIT_NO_LAZY_FETCH=1`、`GIT_OPTIONAL_LOCKS=0`、`GIT_CEILING_DIRECTORIES` 并禁 trace 日志；无状态列 `adr/README.md` 表格计入登记但不做状态同步。
+- **受限 `git` 与无状态列 ADR**：`internal/guard/git.go` 仅调用固定枚举的 `ls-files -z`、`check-ignore -z --stdin`、`rev-parse --is-shallow-repository`、`cat-file --batch-check`，禁 trace/联网/写锁并剥离跨仓 Git 环境变量与非本仓 `GIT_INDEX_FILE`（越界 `.git` 软链不启动 `git` 仅报 `git-unavailable`）；无状态列 `adr/README.md` 表格计入登记但不做状态同步。
 - **Stop Hook 协议**：支持 `antigravity-stop`（`decision:"continue"`）与 `claude-stop`（`decision:"block"`）；`SKIP_DOC_GUARDS=1` 放行；配置/正则错与守卫违规输出关闭 HTML 转义的拦截 JSON 并退出 `0`，未预期系统异常 fail-open 输出 `{}` + stderr 告警退出 `0`（仅参数非法退出 `2`）。
 - **`init` 写盘与保护契约**：先整体预检再写盘（冲突零写入退出 `1`）；空白仓生成 15 项骨架后一次通过 `context-infra check`；`--force` 永不覆盖已有普通文件 `CLAUDE.md`/`GEMINI.md`（报错拒覆）与 `.gitignore`（跳过），且 `docs/specs/` 已有非 `README.md` 规格时不重复生成基线 Spec。

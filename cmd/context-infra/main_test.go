@@ -453,8 +453,8 @@ func TestDevReportsUnreachableImages(t *testing.T) {
 
 // packages 登记全部的包，及其可以依赖的内部包。
 var packages = map[string][]string{
-	"cmd/context-infra": {"model", "render", "server"},
-	"internal/model":    {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {},
+	"cmd/context-infra": {"model", "render", "server", "guard"},
+	"internal/model":    {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {}, "internal/guard": {},
 }
 
 // 包依赖只能沿既定方向；第三方只有 Goldmark，model 只用它解析，不得产出 HTML。
@@ -486,7 +486,9 @@ func TestPackageBoundaries(t *testing.T) {
 			case !ok && strings.Contains(strings.Split(name, "/")[0], ".") &&
 				!((pkg == "internal/render" || pkg == "internal/model") && strings.HasPrefix(name, "github.com/yuin/goldmark")):
 				t.Errorf("%s 不得引入第三方依赖 %s", pkg, name)
-			case pkg == "internal/model" && (strings.HasPrefix(name, "net") || name == "html/template" || strings.Contains(name, "goldmark/renderer")):
+			case (pkg == "internal/model" || pkg == "internal/guard") && strings.HasPrefix(name, "net"):
+				t.Errorf("%s 只读本地文件，不得依赖 %s", pkg, name)
+			case pkg == "internal/model" && (name == "html/template" || strings.Contains(name, "goldmark/renderer")):
 				t.Errorf("model 只做扫描与解析，不得依赖 %s", name)
 			}
 		}
@@ -497,12 +499,12 @@ func TestPackageBoundaries(t *testing.T) {
 	}
 }
 
-// writeRe 是会写盘的标准库函数与方法的全名；syscall 可以绕过它们，任何调用都算。
-var writeRe = regexp.MustCompile(`^(?:os\.(?:Create|CreateTemp|WriteFile|OpenFile|Mkdir|MkdirAll|MkdirTemp|Remove|RemoveAll|Rename|Chmod|Chown|Lchown|Chtimes|Link|Symlink|Truncate|CopyFS|NewFile)|` +
+// writeRe 是会写盘的标准库函数与方法的全名；syscall 与子进程可以绕过它们，任何调用都算。
+var writeRe = regexp.MustCompile(`^(?:os\.(?:Create|CreateTemp|WriteFile|OpenFile|Mkdir|MkdirAll|MkdirTemp|Remove|RemoveAll|Rename|Chmod|Chown|Lchown|Chtimes|Link|Symlink|Truncate|CopyFS|NewFile|StartProcess)|` +
 	`\(\*os\.(?:Root|File)\)\.(?:Create|WriteFile|OpenFile|Mkdir|MkdirAll|Remove|RemoveAll|Rename|Chmod|Chown|Lchown|Chtimes|Link|Symlink|Truncate|Write|WriteAt|WriteString|ReadFrom)|` +
-	`io/ioutil\.(?:WriteFile|TempFile|TempDir)|syscall\..+)$`)
+	`io/ioutil\.(?:WriteFile|TempFile|TempDir)|syscall\..+|os/exec\..+|\(\*os/exec\.\w+\)\..+)$`)
 
-// writesIn 按类型检查的结果列出引用到的写盘函数，形如“文件 函数全名”。认的是真实的包与接收者类型，改名导入、换变量名都一样。
+// writesIn 按类型检查的结果列出引用到的写盘与子进程函数，形如“文件 函数全名”。认的是真实的包与接收者类型，改名导入、换变量名都一样。
 func writesIn(fset *token.FileSet, pkg string, files []*ast.File, from types.Importer) (found []string, err error) {
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
 	if _, err := (&types.Config{Importer: from}).Check(pkg, fset, files, info); err != nil {
@@ -510,7 +512,7 @@ func writesIn(fset *token.FileSet, pkg string, files []*ast.File, from types.Imp
 	}
 	for id, obj := range info.Uses {
 		if f, ok := obj.(*types.Func); ok && writeRe.MatchString(f.FullName()) {
-			found = append(found, fset.Position(id.Pos()).Filename+" "+f.FullName())
+			found = append(found, fset.PositionFor(id.Pos(), false).Filename+" "+f.FullName())
 		}
 	}
 	slices.Sort(found)
@@ -547,15 +549,18 @@ func exports(t *testing.T, fset *token.FileSet) types.Importer {
 	return importer.ForCompiler(fset, "gc", func(name string) (io.ReadCloser, error) { return os.Open(files[name]) })
 }
 
-// 目标仓库严格只读：全仓只有两个文件能写盘。build.go 只能经由目录句柄新建；对换与删除只能走 build_rename.go，那里只认单段名字。
+// 目标仓库严格只读：全仓只有两个文件能写盘，另有两个文件能启动子进程。
+// build.go 只能经由目录句柄新建；对换与删除只能走 build_rename.go，那里只认单段名字；main.go 只用来打开浏览器，guard/git.go 只用来查询 git。
 func TestOnlyBuildWritesToDisk(t *testing.T) {
-	allowed := map[string][]string{
-		"cmd/context-infra/build.go":        {"(*os.Root).Mkdir", "(*os.Root).OpenFile", "(*os.File).Write"},
-		"cmd/context-infra/build_rename.go": {"syscall.Syscall6", "syscall.BytePtrFromString"},
+	allowed := []string{
+		"cmd/context-infra/build.go (*os.Root).Mkdir", "cmd/context-infra/build.go (*os.Root).OpenFile", "cmd/context-infra/build.go (*os.File).Write",
+		"cmd/context-infra/build_rename.go syscall.Syscall6", "cmd/context-infra/build_rename.go syscall.BytePtrFromString",
+		"cmd/context-infra/main.go os/exec.Command", "cmd/context-infra/main.go (*os/exec.Cmd).Run",
+		"internal/guard/git.go os/exec.CommandContext", "internal/guard/git.go (*os/exec.Cmd).Output",
 	}
 	fset := token.NewFileSet()
 	from := exports(t, fset)
-	seen := map[string]bool{}
+	var seen []string
 	for dir := range packages {
 		names, err := filepath.Glob("../../" + dir + "/*.go")
 		if err != nil || names == nil {
@@ -588,16 +593,17 @@ func TestOnlyBuildWritesToDisk(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range found {
-			file, call, _ := strings.Cut(f, " ")
-			if !slices.Contains(allowed[file], call) {
-				t.Errorf("%s: 目标仓库严格只读，不得使用 %s；删除请用 removeDir、removeFile", file, call)
-			}
-			seen[f] = true
+		seen = append(seen, found...)
+	}
+	for _, f := range seen {
+		if !slices.Contains(allowed, f) {
+			t.Errorf("%s: 目标仓库严格只读，不得写盘或启动子进程；删除请用 removeDir、removeFile，查询 git 请用 guard 的 git", f)
 		}
 	}
-	if len(seen) != 5 {
-		t.Errorf("例外名单与实际不符: 实际用到 %v", seen)
+	for _, f := range allowed {
+		if !slices.Contains(seen, f) {
+			t.Errorf("%s: 例外名单里有，实际没用到，请从名单里删掉", f)
+		}
 	}
 }
 
@@ -618,6 +624,12 @@ func TestWriteGuardSeesThroughNames(t *testing.T) {
 		`import "os"; func f(root *os.Root) { root.Open("x"); root.Stat("x"); root.OpenRoot("x"); os.ReadFile("x"); os.Stat("x") }`: "",
 		`import "strings"; func f(w *strings.Builder) { w.WriteString("x") }`:                                                       "",
 		`type disk struct{}; func (disk) WriteFile() {}; func f() { var os disk; os.WriteFile() }`:                                  "",
+		`import "os"; var start = os.StartProcess`:                                                                                  "os.StartProcess",
+		`import sh "os/exec"; func f() { sh.Command("x") }`:                                                                         "os/exec.Command",
+		`import "os/exec"; func f(any *exec.Cmd) { any.Start() }`:                                                                   "(*os/exec.Cmd).Start",
+		`import "os/exec"; type box struct{ *exec.Cmd }; func f(b box) { b.Output() }`:                                              "(*os/exec.Cmd).Output",
+		`import "os/exec"; func f(c *exec.Cmd, err *exec.ExitError) { c.Env = nil; _ = err.Stderr }`:                                "",
+		"import \"os\"\n//line build.go:1\nvar gone = os.Remove":                                                                    "os.Remove", // 冒充白名单里的文件名
 		`import "syscall"; var stop = syscall.SIGTERM`:                                                                              "",
 	} {
 		file, err := parser.ParseFile(fset, "x.go", "package x; "+body, 0)

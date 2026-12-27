@@ -17,8 +17,8 @@
 
 ## 2. 9 节点小步推进清单（`fm_c92031c17904`）
 - [x] **Step 1 · `m3_align_spec`**（已完成）：与 Claude 新会话对齐 5 项疑点与 6 项细节裁决，落盘 [v0.1-m3-check-init-spec.md](../specs/v0.1-m3-check-init-spec.md) 与 [INTERFACE_CONTRACTS.md](../INTERFACE_CONTRACTS.md) §5。
-- [ ] **Step 2–3 · M3-A `m3a_guard_core` + `m3a_guard_core_review`**（进行中）：`internal/guard` 底座、配置严格解析、归档状态判定、HTML 注释/表格/链接解析、Harness 软链、布局/追踪卫生、`TREE.md` 双向同步、0 断链（含仓外仅 `Stat` 例外）、预算与反抄码/反流水账 + `go/types` 子进程守卫升级。
-- [ ] **Step 4–5 · M3-B `m3b_guard_sync_and_cli` + `m3b_guard_sync_review`**：ADR 双向与 `Superseded` 同步（修复无状态列边界）、`PROGRESS.md` 占位符/近 8 条/`git cat-file --batch-check` SHA 校验、`tasks`/`specs` 归档与可迁移链接、`IDEAS.md` 校验、`TREE.md` 归档同步；接入 `context-infra check` 与 `--hook antigravity-stop|claude-stop` + Python 双轨对拍单测。
+- [x] **Step 2–3 · M3-A `m3a_guard_core` + `m3a_guard_core_review`**（已完成）：`internal/guard` 底座、配置严格解析、归档状态判定、HTML 注释/表格/链接解析、Harness 软链、布局/追踪卫生、`TREE.md` 双向同步、0 断链（含仓外仅 `Stat` 例外）、预算与反抄码/反流水账 + `go/types` 子进程守卫升级；Codex 5 轮审查（`M3A-1`–`M3A-22`）全清，覆盖率 99.4%。
+- [ ] **Step 4–5 · M3-B `m3b_guard_sync_and_cli` + `m3b_guard_sync_review`**（即将启动）：ADR 双向与 `Superseded` 同步（修复无状态列边界）、`PROGRESS.md` 占位符/近 8 条/`git cat-file --batch-check` SHA 校验、`tasks`/`specs` 归档与可迁移链接、`IDEAS.md` 校验、`TREE.md` 归档同步；接入 `context-infra check` 与 `--hook antigravity-stop|claude-stop` + Python 双轨对拍单测。
 - [ ] **Step 6–7 · M3-C `m3c_scaffold_init` + `m3c_scaffold_review`**：`internal/scaffold`（`go:embed` 骨架模板、默认不覆盖、`--force`、安全软链、`init → check` 一次全绿强断言）+ `context-infra init` 接入 + `go/types` 写盘守卫精确白名单升级。
 - [ ] **Step 8 · `m3_verify`**（总控）：四仓（`28.context_infra`、`25.agent_bridge`、`22.project_manage`、`ole-alert-governance`）只读双轨对拍与文件哈希校验 + 空白仓 `init → check → dev` 实测 + 勾选 DoD-5 + Mode C-1 归档本任务单 + 原子提交。
 - [ ] **Step 9 · `m3_user_accept_and_m4_gate`**（用户）：验收 M3 并拍板是否启动 M4（统一 Skill `skills/context-infra/`）。
@@ -28,4 +28,5 @@
 ## 3. 实时推进记录
 - **2026-12-27**：M0–M2 获用户终验通过并结案 `fm_b0ad9175d51b`；M3 9 步拆解、4 项基础口径与 5 项技术对齐口径均获用户批准；已建协作任务 `fm_c92031c17904` 绑定新 Claude 会话 `claude:e6b3a712-34d5-4a90-b10c-e77359f70b50`。
 - **2026-12-27**：`m3_align_spec` 完成，总控敲定 6 项工程边界，落盘增量 Spec 与契约 §5，启动 M3-A（`m3a_guard_core`）；Codex 第 1 轮返工 15 项（`M3A-1`–`M3A-15`）全部修完且覆盖率 99.6%。
-- **2026-12-27**：检测到上游全局守卫与 4 个主力仓均已升至 `0ca0b64d`（新增 `tree_indexed_dirs`、未知键报错、CommonMark 围栏/嵌套链接、README 禁链仓内规范路径、`git check-ignore` 与 Hook 异常 fail-open），经用户拍板（`fd_c625c77b96c9`）已将本仓脚本与 M3 Spec/契约同步至 `0ca0b64d`，派 Claude Code 补齐 M3-A 增量项后送 Codex 第 2 轮复审。
+- **2026-12-27**：检测到上游全局守卫与 4 个主力仓均已升至 `0ca0b64d`（新增 `tree_indexed_dirs`、未知键报错、CommonMark 围栏/嵌套链接、README 禁链仓内规范路径、`git check-ignore` 与 Hook 异常 fail-open），经用户拍板（`fd_c625c77b96c9`）已将本仓脚本与 M3 Spec/契约同步至 `0ca0b64d`，派 Claude Code 补齐 M3-A 增量项后送 Codex 复审。
+- **2026-12-27**：M3-A 第 3 轮触发 `M3A-7` 3/3 上限，经用户拍板（`fd_371e83ab9fe5`）批准随 `M3A-19`–`M3A-22` 同轮补齐并终局封顶；Codex 第 5 轮终审正式通过（`ab_6f0b51dbecc0`，`M3A-1`–`M3A-22` 全部闭合，0 P0/P1/P2，`internal/guard` 覆盖率 99.4%），完成 M3-A 原子提交并解锁 M3-B。

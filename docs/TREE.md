@@ -69,6 +69,7 @@
 | `cmd/context-infra/` | `context-infra` 主 CLI 入口、`dev` 与 `build`（`build.go`/`build_rename.go`/`build_rename_other.go` 原子对换与单段卸载）、包依赖 DAG 与 `go/types` 写盘守卫及回归测试（`main_test.go`/`build_test.go`/`build_rename_test.go`） |
 | `internal/` | 私有核心包根目录（扫描、渲染、预览服务、内嵌资产及 M3 门控守卫） |
 | `internal/assets/` | `go:embed` 静态前端资产包（仅导出 `var FS embed.FS`：亮暗 CSS、交互与 `ciSearch` 本地检索 JS、gzipped `mermaid@11.17.2` 与 MIT LICENSE，零外网） |
+| `internal/guard/` | Go 原生文档与布局只读守卫引擎（M3-A 已落盘、M3-B 进行中：`.docguard.json` 解析、软链/布局/Git 追踪检查、`TREE.md` 双向同步、0 断链与篇幅预算；严禁写盘与联网） |
 | `internal/model/` | 只读仓库扫描器（Go 1.24 `os.Root`）、共享 Goldmark AST 解析器（含 `ShownText`）、9 栏目/状态/驾驶舱与里程碑模型（严禁 HTML/renderer/`net/http`） |
 | `internal/render/` | Goldmark HTML 渲染、GitHub 中文锚点、6 类链接分流、图片内容校验、统一 `路径 → 字节` 产物与 `_ci/search-index.js` 生成（`search.go`）及 Node 检索/浮层回归（`search_test.go`） |
 | `internal/server/` | 本机回环 HTTP 预览服务、`Host` 头防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 |
