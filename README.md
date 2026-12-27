@@ -1,7 +1,7 @@
 <!-- 单一文件索引在 docs/TREE.md，受 scripts/check-docs-and-layout.py 机械守卫；本文件面向人类读者做项目介绍与顶层导航，严禁维护全仓逐文件清单 -->
 # context_infra
 
-> 当前版本：`v0.1`（M1 伴生站已验收，M2 本地秒搜与离线导出开发中）· 克制的**工程记忆专属伴生文档框架**（Go 单二进制）——**人读网站，Agent 读 Markdown**。
+> 当前版本：`v0.1`（M0–M2 伴生站 `dev` 实时预览、本地秒搜与 `build` 离线静态导出已验收，待 M3/M4 门控拍板）· 克制的**工程记忆专属伴生文档框架**（Go 单二进制）——**人读网站，Agent 读 Markdown**。
 
 `context_infra` 将单个代码仓库内的纯 Markdown 工程记忆（`AGENTS.md`、`CORE`、`PROGRESS`、`TREE`、`IDEAS`、`ARCHITECTURE`、`INTERFACE_CONTRACTS`、`specs/`、`adr/`、`tasks/`、`runbook/`、`archive/`）**零改造、零 Frontmatter、零外部运行时依赖**地呈现为干净顺手的本地伴生网站与离线静态站，并将同一套 **Context 防腐蚀机械守卫**与**统一 Agent Skill**（承接并升级 `repo-contracts-guard`）收口在同一底座中。
 
@@ -19,8 +19,15 @@
 - **架构与核心规格（L2）**：[系统架构 ARCHITECTURE](docs/ARCHITECTURE.md) · [v0.1 基线产品规格](docs/specs/v0.1-context-infra-spec.md) · [现行接口契约](docs/INTERFACE_CONTRACTS.md)
 - **决策、想法与运维手册**：[ADR 索引](docs/adr/README.md) · [想法收件箱 IDEAS](docs/IDEAS.md) · [构建与验收手册](docs/runbook/acceptance.md)
 
-## 快速验证
+## 快速上手与验证
 
 ```bash
+# 1) 文档与目录守卫
 python3 scripts/check-docs-and-layout.py
+
+# 2) 启动当前仓库实时伴生站（或通过 --repo 指定任意遵循纯 Markdown 规范的仓库）
+go run ./cmd/context-infra dev --repo . --open
+
+# 3) 导出零 CDN、支持双击 index.html 打开的离线静态站
+go run ./cmd/context-infra build --repo . --out /tmp/context-infra-site
 ```
