@@ -27,4 +27,5 @@
 
 ## 3. 实时推进记录
 - **2026-12-27**：M0–M2 获用户终验通过并结案 `fm_b0ad9175d51b`；M3 9 步拆解、4 项基础口径与 5 项技术对齐口径均获用户批准；已建协作任务 `fm_c92031c17904` 绑定新 Claude 会话 `claude:e6b3a712-34d5-4a90-b10c-e77359f70b50`。
-- **2026-12-27**：`m3_align_spec` 完成，总控敲定 6 项工程边界（Hook 子目录向上找 `.git`、`--force` 保护 `.gitignore`、未知配置键与 git 故障发 WARN、数字字符串配置退出 2、总控独占 `docs/TREE.md` 逐段提交），落盘增量 Spec 与契约 §5，解锁并启动 M3-A（`m3a_guard_core`）。
+- **2026-12-27**：`m3_align_spec` 完成，总控敲定 6 项工程边界，落盘增量 Spec 与契约 §5，启动 M3-A（`m3a_guard_core`）；Codex 第 1 轮返工 15 项（`M3A-1`–`M3A-15`）全部修完且覆盖率 99.6%。
+- **2026-12-27**：检测到上游全局守卫与 4 个主力仓均已升至 `0ca0b64d`（新增 `tree_indexed_dirs`、未知键报错、CommonMark 围栏/嵌套链接、README 禁链仓内规范路径、`git check-ignore` 与 Hook 异常 fail-open），经用户拍板（`fd_c625c77b96c9`）已将本仓脚本与 M3 Spec/契约同步至 `0ca0b64d`，派 Claude Code 补齐 M3-A 增量项后送 Codex 第 2 轮复审。

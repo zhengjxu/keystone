@@ -74,6 +74,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "Dockerfile",
     ],
     "allowed_root_dirs": [],
+    "tree_indexed_dirs": ["scripts"],
     "source_roots": ["Sources", "src", "pkg", "cmd", "app", "lib", "Tests", "tests"],
     "two_level_source_roots": ["Sources"],
     "ignored_dir_names": [
@@ -200,13 +201,56 @@ SPEC_DELTA_RE = re.compile(r"增量|\bDelta\b", re.IGNORECASE)
 SPEC_ACTIVE_RE = re.compile(r"现行|活跃|\bActive\b", re.IGNORECASE)
 PAREN_NOTE_RE = re.compile(r"（[^）]*）|\([^)]*\)")
 INLINE_CODE_RE = re.compile(r"``.*?``|`[^`\n]+`")
-LINK_RE = re.compile(r'!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
-LINK_LABEL_RE = re.compile(r'!?\[([^\]]*)\]\(\s*(?:<[^>\n]+>|[^)\s]+)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)')
+URI_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+LINK_RE = re.compile(
+    r'!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)'
+)
+LINK_LABEL_RE = re.compile(
+    r'!?\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*(?:<[^>\n]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|\'[^\']*\'))?\s*\)'
+)
 HEX_SHA_RE = re.compile(r"(?<![0-9a-zA-Z_#])[0-9a-f]{7,40}(?![0-9a-zA-Z_])")
 CALENDAR_DATE_8_RE = re.compile(r"^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$")
 GIT_SHOW_SHA_RE = re.compile(r"\bgit\s+show\s+([0-9a-f]{7,40}):", re.IGNORECASE)
+GIT_SHOW_EXAMPLE_CODE_RE = re.compile(r"`git\s+show\s+<sha>(?::[^`\n]+)?`", re.IGNORECASE)
 IDEA_ID_RE = re.compile(r"^IDEA-\d+$", re.IGNORECASE)
 TABLE_SEP_CELL_RE = re.compile(r"^:?-{1,}:?$")
+
+
+def _is_external_or_anchor(target: str) -> bool:
+    return target.startswith("#") or bool(URI_SCHEME_RE.match(target))
+
+
+def _iter_link_targets(clean_line: str) -> list[str]:
+    targets: list[str] = []
+    for match in LINK_RE.finditer(clean_line):
+        targets.append(match.group(1) or match.group(2))
+        full = match.group(0)
+        if "[" in full[2 if full.startswith("![") else 1 :]:
+            label_m = LINK_LABEL_RE.fullmatch(full)
+            if label_m:
+                for inner in LINK_RE.finditer(label_m.group(1)):
+                    targets.append(inner.group(1) or inner.group(2))
+    return targets
+
+
+def _match_fence_open(line: str) -> tuple[str, int] | None:
+    m = FENCE_OPEN_RE.match(line)
+    if not m:
+        return None
+    marker, info = m.group(1), m.group(2)
+    # CommonMark: backtick fence info strings cannot contain backticks.
+    if marker[0] == "`" and "`" in info:
+        return None
+    return (marker[0], len(marker))
+
+
+def _is_fence_close(line: str, fence_char: str, fence_len: int) -> bool:
+    m = FENCE_OPEN_RE.match(line)
+    if not m:
+        return False
+    marker, trailing = m.group(1), m.group(2)
+    return marker[0] == fence_char and len(marker) >= fence_len and not trailing.strip()
 
 
 def _merge_unique_list(base: list[Any], extra: list[Any]) -> list[Any]:
@@ -220,9 +264,15 @@ def _merge_unique_list(base: list[Any], extra: list[Any]) -> list[Any]:
     return merged
 
 
-def detect_repo_root(explicit: str | None) -> Path:
+def detect_repo_root(explicit: str | None, *, walk_up_git: bool = False) -> Path:
     if explicit:
-        return Path(explicit).resolve()
+        start = Path(explicit).resolve()
+        if not walk_up_git:
+            return start
+        for candidate in [start, *start.parents]:
+            if (candidate / ".git").exists():
+                return candidate
+        return start
     cwd = Path.cwd().resolve()
     for candidate in [cwd, *cwd.parents]:
         if (candidate / ".git").exists():
@@ -231,6 +281,21 @@ def detect_repo_root(explicit: str | None) -> Path:
     if script_parent.name == "scripts":
         return script_parent.parent
     return cwd
+
+
+def _validate_config_value(cfg_path: Path, key: str, value: Any, default_val: Any) -> None:
+    if isinstance(default_val, bool):
+        if not isinstance(value, bool):
+            raise ValueError(f"{cfg_path}: `{key}` must be a boolean")
+    elif isinstance(default_val, int):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"{cfg_path}: `{key}` must be an integer")
+    elif isinstance(default_val, float):
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            raise ValueError(f"{cfg_path}: `{key}` must be a number")
+    elif isinstance(default_val, list):
+        if not isinstance(value, list):
+            raise ValueError(f"{cfg_path}: `{key}` must be a JSON array")
 
 
 def load_config(repo_root: Path, explicit_config: str | None) -> dict[str, Any]:
@@ -251,10 +316,19 @@ def load_config(repo_root: Path, explicit_config: str | None) -> dict[str, Any]:
     if not isinstance(overrides, dict):
         raise ValueError(f"{cfg_path} must contain a JSON object")
     for key, value in overrides.items():
-        if key.startswith("extra_") and key[6:] in cfg and isinstance(cfg[key[6:]], list) and isinstance(value, list):
+        if key.startswith(("$", "_")):
+            continue
+        if key.startswith("extra_") and key[6:] in DEFAULT_CONFIG and isinstance(DEFAULT_CONFIG[key[6:]], list):
+            if not isinstance(value, list):
+                raise ValueError(f"{cfg_path}: `{key}` must be a JSON array")
             cfg[key[6:]] = _merge_unique_list(cfg[key[6:]], value)
+        elif key in DEFAULT_CONFIG:
+            _validate_config_value(cfg_path, key, value, DEFAULT_CONFIG[key])
+            cfg[key] = list(value) if isinstance(value, list) else value
         else:
-            cfg[key] = value
+            raise ValueError(
+                f"{cfg_path}: unknown config key `{key}`. Check DEFAULT_CONFIG in `scripts/check-docs-and-layout.py`."
+            )
     return cfg
 
 
@@ -266,6 +340,8 @@ def git_index_files(repo_root: Path) -> set[str]:
             ["git", "-C", str(repo_root), "ls-files", "-z"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             check=False,
         )
     except OSError:
@@ -273,6 +349,27 @@ def git_index_files(repo_root: Path) -> set[str]:
     if proc.returncode != 0:
         return set()
     return {entry for entry in proc.stdout.split("\0") if entry}
+
+
+def _git_ignored_dirs(repo_root: Path, dir_names: list[str]) -> set[str]:
+    if not dir_names or not (repo_root / ".git").exists():
+        return set()
+    payload = "\0".join(f"{name}/" for name in dir_names) + "\0"
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "check-ignore", "-z", "--stdin"],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            check=False,
+        )
+    except OSError:
+        return set()
+    if proc.returncode not in (0, 1):
+        return set()
+    return {entry.rstrip("/") for entry in proc.stdout.split("\0") if entry}
 
 
 def _is_adr_superseded_text(raw: str) -> bool:
@@ -386,14 +483,33 @@ def check_layout_and_hygiene(
     harness_dot_dirs = {".agents", ".claude", ".github"}
 
     all_paths = set(tracked)
-    for entry in repo_root.iterdir():
+    reported_bad_root_dirs: set[str] = set()
+    unlisted_root_dirs: list[str] = []
+    for entry in sorted(repo_root.iterdir()):
         name = entry.name
         if name in ignored_dirs:
             continue
         if entry.is_file() or entry.is_symlink():
             if not name.startswith(".") or name in allowed_root_files:
                 all_paths.add(name)
-    for managed in ("docs", "scripts"):
+        elif (
+            entry.is_dir()
+            and allowed_root_dirs
+            and not name.startswith(".")
+            and name not in harness_dot_dirs
+            and name not in allowed_root_dirs
+        ):
+            unlisted_root_dirs.append(name)
+    if unlisted_root_dirs:
+        git_ignored = _git_ignored_dirs(repo_root, unlisted_root_dirs)
+        for name in unlisted_root_dirs:
+            if name in git_ignored:
+                continue
+            reported_bad_root_dirs.add(name)
+            errors.append(
+                f"Unexpected root directory `{name}/`. Update `docs/TREE.md` and `.docguard.json` (`allowed_root_dirs`) if intentional."
+            )
+    for managed in ("docs", *cfg.get("tree_indexed_dirs", ["scripts"])):
         all_paths.update(walk_disk_files(repo_root / managed, repo_root, ignored_dirs))
 
     for rel in sorted(all_paths):
@@ -410,6 +526,7 @@ def check_layout_and_hygiene(
             and top not in allowed_root_dirs
             and top not in ignored_dirs
             and top not in harness_dot_dirs
+            and top not in reported_bad_root_dirs
         ):
             errors.append(
                 f"Unexpected root directory `{top}` in `{rel}`. Update `docs/TREE.md` and `.docguard.json` if intentional."
@@ -470,17 +587,18 @@ def check_tree_bidirectional_sync(
     text = tree_path.read_text(encoding="utf-8")
     ignored_dirs = set(cfg["ignored_dir_names"])
 
+    tree_indexed_dirs = list(cfg.get("tree_indexed_dirs", ["scripts"]))
     top_dirs = {
         entry.name
         for entry in repo_root.iterdir()
         if entry.is_dir() and entry.name not in ignored_dirs and not entry.name.startswith(".")
     }
-    top_dirs.update({"docs", "scripts", "Resources", ".agents", ".claude", *cfg["source_roots"]})
+    top_dirs.update({"docs", ".agents", ".claude", *tree_indexed_dirs, *cfg["source_roots"]})
     top_files = set(cfg["allowed_root_files"])
 
     indexed_paths: set[str] = set()
     backtick_re = re.compile(r"`([^`\n]+)`")
-    path_token_re = re.compile(r"[\w./+@~()-]+")
+    path_token_re = re.compile(r"[\w./+@~()（）·-]+")
     placeholder_tokens = ("<", ">", "*", "…", "...", "X.Y", "NNNN")
 
     for _, clean_line, excluded in _strip_html_comments_from_lines(text.splitlines()):
@@ -506,7 +624,7 @@ def check_tree_bidirectional_sync(
                 f"Stale entry in `docs/TREE.md`: `{path_str}` does not exist on disk. Remove or update it."
             )
 
-    # 2. Reverse check: every real doc under docs/, every file in scripts/ & Resources/, and existing key root files.
+    # 2. Reverse check: every real doc under docs/, every file in tree_indexed_dirs, and existing key root files.
     actual_root_names = {entry.name for entry in repo_root.iterdir()}
     actual_top_dirs = {
         entry.name
@@ -515,13 +633,13 @@ def check_tree_bidirectional_sync(
     }
 
     required_files: set[str] = set()
-    for root_file in ("README.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".gitignore", ".docguard.json"):
+    for root_file in ("README.md", "AGENTS.md", *cfg.get("harness_symlinks", []), ".gitignore", ".docguard.json"):
         if root_file in actual_root_names:
             required_files.add(root_file)
     for rel in walk_disk_files(repo_root / "docs", repo_root, ignored_dirs):
         if rel.endswith(".md"):
             required_files.add(rel)
-    for managed_dir in ("scripts", "Resources"):
+    for managed_dir in tree_indexed_dirs:
         if managed_dir in actual_top_dirs:
             for rel in walk_disk_files(repo_root / managed_dir, repo_root, ignored_dirs):
                 required_files.add(rel)
@@ -611,9 +729,8 @@ def check_markdown_links_budgets_and_antilog(
             if excluded:
                 continue
             clean_line = INLINE_CODE_RE.sub("", line)
-            for match in LINK_RE.finditer(clean_line):
-                target = match.group(1) or match.group(2)
-                if target.lower().startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
+            for target in _iter_link_targets(clean_line):
+                if _is_external_or_anchor(target):
                     continue
                 path_part = target.split("#", 1)[0].split("?", 1)[0]
                 if not path_part:
@@ -628,12 +745,21 @@ def check_markdown_links_budgets_and_antilog(
         # 2. Optional repo-specific stale claim bans on non-archive docs.
         if not archive:
             for item in banned_active_specs:
-                pattern = item["pattern"] if isinstance(item, dict) else str(item)
-                reason = (
-                    item.get("reason", "Banned stale claim found.")
-                    if isinstance(item, dict)
-                    else "Banned stale claim found."
-                )
+                if isinstance(item, dict):
+                    raw_pattern = item.get("pattern")
+                    if not isinstance(raw_pattern, str) or not raw_pattern:
+                        raise ValueError(
+                            "`.docguard.json`: each object in `banned_active_patterns` must have a non-empty string `pattern`."
+                        )
+                    pattern = raw_pattern
+                    reason = str(item.get("reason", "Banned stale claim found."))
+                elif isinstance(item, str):
+                    pattern = item
+                    reason = "Banned stale claim found."
+                else:
+                    raise ValueError(
+                        "`.docguard.json`: entries in `banned_active_patterns` must be strings or `{pattern, reason}` objects."
+                    )
                 if re.search(pattern, text):
                     errors.append(f"`{rel}` matches banned active pattern `{pattern}`: {reason}")
 
@@ -674,17 +800,28 @@ def check_markdown_links_budgets_and_antilog(
                         "Keep per-file catalogs in `docs/TREE.md` rather than duplicating them in `README.md`."
                     )
             if banned_prefixes:
+                repo_root_resolved = repo_root.resolve()
                 for idx, line, excluded in cleaned_lines:
                     if excluded:
                         continue
                     clean_line = INLINE_CODE_RE.sub("", line)
                     for match in LINK_RE.finditer(clean_line):
-                        raw_target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0]
-                        target = urllib.parse.unquote(raw_target).lstrip("./")
+                        raw_full = match.group(1) or match.group(2)
+                        if _is_external_or_anchor(raw_full):
+                            continue
+                        raw_target = raw_full.split("#", 1)[0].split("?", 1)[0]
+                        if not raw_target:
+                            continue
+                        decoded = urllib.parse.unquote(raw_target)
+                        resolved = (md_path.parent / decoded).resolve()
+                        try:
+                            norm_rel = resolved.relative_to(repo_root_resolved).as_posix()
+                        except ValueError:
+                            continue
                         for prefix in banned_prefixes:
-                            if target.startswith(prefix):
+                            if norm_rel.startswith(prefix):
                                 errors.append(
-                                    f"`README.md:{idx}` links directly to `{target}` under banned catalog prefix `{prefix}`. "
+                                    f"`README.md:{idx}` links directly to `{norm_rel}` under banned catalog prefix `{prefix}`. "
                                     "Register individual docs in `docs/TREE.md` and link `README.md` to `docs/TREE.md` instead."
                                 )
                                 break
@@ -763,14 +900,14 @@ def check_markdown_links_budgets_and_antilog(
             if max_lines > 0 and len(lines) > max_lines:
                 errors.append(
                     f"`docs/PROGRESS.md` has {len(lines)} lines (max {max_lines}). "
-                    "Run Mode C-1 cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
+                    "Move active details to `docs/tasks/` or run Mode C-1 cold-archiving & compaction: move completed milestone logs verbatim to `docs/archive/`, "
                     "fold them into 1 row in the Milestone Summary table (with archive link & `git show <sha>`), and keep latest 8 handoffs."
                 )
                 over_size_hard = True
             if max_bytes > 0 and len(raw) > max_bytes:
                 errors.append(
                     f"`docs/PROGRESS.md` is {len(raw)} bytes (max {max_bytes}). "
-                    "Run Mode C-1 cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
+                    "Move active details to `docs/tasks/` or run Mode C-1 cold-archiving & compaction (`docs/archive/` + Milestone Summary fold) to keep the live board lightweight."
                 )
                 over_size_hard = True
             if max_line_bytes > 0:
@@ -795,13 +932,13 @@ def check_markdown_links_budgets_and_antilog(
                     budget_str = _format_budget_parts(len(lines), max_lines, len(raw), max_bytes)
                     warnings.append(
                         f"`docs/PROGRESS.md` is at {pct:.0f}% of budget ({budget_str}). "
-                        "Consider running Mode C-1: archive completed milestone logs to `docs/archive/` and fold them into the Milestone Summary table."
+                        "Keep active details in `docs/tasks/` and consider running Mode C-1 to archive completed milestone logs to `docs/archive/`."
                     )
 
         elif rel == "docs/INTERFACE_CONTRACTS.md":
             # No total line/byte cap (scales with system complexity); block changelogs, stuffed rows, copied code blocks.
             max_line_bytes = int(cfg["contracts_max_line_bytes"])
-            in_code_fence = False
+            fence_state: tuple[str, int] | None = None
             for idx, line in enumerate(lines, start=1):
                 line_bytes = len(line.encode("utf-8"))
                 if max_line_bytes > 0 and line_bytes > max_line_bytes:
@@ -810,10 +947,16 @@ def check_markdown_links_budgets_and_antilog(
                         "Never stuff multi-paragraph change logs onto one table row; use git commits."
                     )
                 trimmed = line.strip()
-                if trimmed.startswith("```") or trimmed.startswith("~~~"):
-                    in_code_fence = not in_code_fence
-                    continue
-                if in_code_fence:
+                if fence_state is None:
+                    opened = _match_fence_open(line)
+                    if opened is not None:
+                        fence_state = opened
+                        continue
+                else:
+                    if _is_fence_close(line, fence_state[0], fence_state[1]):
+                        fence_state = None
+                        continue
+                if fence_state is not None:
                     for regex in fenced_code_res:
                         if regex.search(line):
                             errors.append(
@@ -851,17 +994,21 @@ def check_markdown_links_budgets_and_antilog(
 def _strip_html_comments_from_lines(lines: list[str]) -> list[tuple[int, str, bool]]:
     """Returns (1-based line_no, text_without_html_comments, inside_code_fence)."""
     out: list[tuple[int, str, bool]] = []
-    in_fence = False
+    fence_state: tuple[str, int] | None = None
     in_comment = False
     for idx, line in enumerate(lines, start=1):
-        trimmed = line.strip()
-        if not in_comment and (trimmed.startswith("```") or trimmed.startswith("~~~")):
-            in_fence = not in_fence
-            out.append((idx, "", True))
-            continue
-        if in_fence:
-            out.append((idx, "", True))
-            continue
+        if not in_comment:
+            if fence_state is None:
+                opened = _match_fence_open(line)
+                if opened is not None:
+                    fence_state = opened
+                    out.append((idx, "", True))
+                    continue
+            else:
+                if _is_fence_close(line, fence_state[0], fence_state[1]):
+                    fence_state = None
+                out.append((idx, "", True))
+                continue
 
         cur = line
         pieces: list[str] = []
@@ -1162,10 +1309,11 @@ def check_adr_index_and_superseded_sync(
             for col_i in search_order:
                 cell_clean = INLINE_CODE_RE.sub("", cells[col_i])
                 for match in LINK_RE.finditer(cell_clean):
-                    raw_target = (match.group(1) or match.group(2)).split("#", 1)[0].split("?", 1)[0]
-                    if not raw_target or raw_target.lower().startswith(
-                        ("http://", "https://", "mailto:", "file://", "data:", "#")
-                    ):
+                    raw_full = match.group(1) or match.group(2)
+                    if _is_external_or_anchor(raw_full):
+                        continue
+                    raw_target = raw_full.split("#", 1)[0].split("?", 1)[0]
+                    if not raw_target:
                         continue
                     decoded = urllib.parse.unquote(raw_target)
                     if not decoded.endswith(".md"):
@@ -1193,8 +1341,11 @@ def check_adr_index_and_superseded_sync(
 
     for rel in actual_adrs:
         if rel not in indexed_adrs:
+            adr_name = Path(rel).name
+            adr_stem = Path(rel).stem
             errors.append(
-                f"ADR `{rel}` is missing from `docs/adr/README.md` decision index table. Add a row for it."
+                f"ADR `{rel}` is missing from `docs/adr/README.md` decision index table. "
+                f"Add a row with a relative Markdown link (e.g. `[{adr_stem}]({adr_name})`)."
             )
 
     for rel, (line_no, status_cell) in sorted(indexed_adrs.items()):
@@ -1267,7 +1418,7 @@ def check_progress_structure_placeholders_and_shas(
             sha_refs.append((line_no, m.group(1)))
 
         if banned_placeholders and line_no not in table_line_set:
-            clean_prose = INLINE_CODE_RE.sub("", line_text)
+            clean_prose = GIT_SHOW_EXAMPLE_CODE_RE.sub("", line_text)
             hit = _match_placeholder(clean_prose, banned_placeholders)
             if hit is not None:
                 errors.append(
@@ -1304,7 +1455,7 @@ def check_progress_structure_placeholders_and_shas(
                         )
                         break
 
-            if is_handoff_table and commit_col_idx is not None and commit_col_idx < len(cells):
+            if commit_col_idx is not None and commit_col_idx < len(cells):
                 commit_cell = LINK_LABEL_RE.sub(r"\1", cells[commit_col_idx])
                 for m in HEX_SHA_RE.finditer(commit_cell):
                     tok = m.group(0)
@@ -1400,7 +1551,7 @@ def check_tasks_and_specs_lifecycle_and_links(
                     clean_line = INLINE_CODE_RE.sub("", line)
                     for match in LINK_RE.finditer(clean_line):
                         target = match.group(1) or match.group(2)
-                        if target.lower().startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
+                        if _is_external_or_anchor(target):
                             continue
                         path_part = urllib.parse.unquote(target.split("#", 1)[0].split("?", 1)[0])
                         if not path_part:
@@ -1579,8 +1730,10 @@ def run_hook_mode(hook_kind: str, explicit_repo: str | None, explicit_config: st
             print("{}")
             return 0
 
-    repo_hint = explicit_repo
-    if not repo_hint:
+    if explicit_repo:
+        repo_root = detect_repo_root(explicit_repo, walk_up_git=False)
+    else:
+        repo_hint: str | None = None
         cwd_hint = payload.get("cwd")
         if isinstance(cwd_hint, str) and cwd_hint:
             repo_hint = cwd_hint
@@ -1588,17 +1741,21 @@ def run_hook_mode(hook_kind: str, explicit_repo: str | None, explicit_config: st
             ws = payload.get("workspacePaths")
             if isinstance(ws, list) and ws and isinstance(ws[0], str):
                 repo_hint = ws[0]
+        repo_root = detect_repo_root(repo_hint, walk_up_git=True)
 
-    repo_root = detect_repo_root(repo_hint)
+    decision = "continue" if hook_kind == "antigravity-stop" else "block"
     try:
         cfg = load_config(repo_root, explicit_config)
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
-        msg = f"Repo contracts guard config error: {exc}"
-        decision = "continue" if hook_kind == "antigravity-stop" else "block"
+        errors, _warnings = run_all_checks(repo_root, cfg)
+    except (FileNotFoundError, ValueError, TypeError, json.JSONDecodeError, re.error) as exc:
+        msg = f"Repo contracts guard config/pattern error: {exc}"
         print(json.dumps({"decision": decision, "reason": msg}, ensure_ascii=False))
         return 0
+    except Exception as exc:
+        print(f"WARN: repo-contracts-guard hook fail-open after unexpected error: {exc}", file=sys.stderr)
+        print("{}")
+        return 0
 
-    errors, _warnings = run_all_checks(repo_root, cfg)
     if not errors:
         print("{}")
         return 0
@@ -1611,7 +1768,6 @@ def run_hook_mode(hook_kind: str, explicit_repo: str | None, explicit_config: st
         "All task types (code, docs, research, config) must follow repo layout & TREE.md single-index contracts. "
         f"Fix these violations and re-run `python3 scripts/check-docs-and-layout.py` before finishing:\n{listed}{extra}"
     )
-    decision = "continue" if hook_kind == "antigravity-stop" else "block"
     print(json.dumps({"decision": decision, "reason": reason_text}, ensure_ascii=False))
     return 0
 
@@ -1634,11 +1790,10 @@ def main() -> int:
     repo_root = detect_repo_root(args.repo)
     try:
         cfg = load_config(repo_root, args.config)
-    except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+        errors, warnings = run_all_checks(repo_root, cfg)
+    except (FileNotFoundError, ValueError, TypeError, json.JSONDecodeError, re.error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-
-    errors, warnings = run_all_checks(repo_root, cfg)
 
     for w in warnings:
         print(f"WARN: {w}", file=sys.stderr)
