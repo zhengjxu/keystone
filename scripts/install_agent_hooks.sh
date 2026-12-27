@@ -65,8 +65,19 @@ target = sys.argv[2]
 uninstall = sys.argv[3] == "1"
 
 AGY_HOOK_NAME = "repo-contracts-guard"
-AGY_CMD = "python3 ../scripts/check-docs-and-layout.py --repo .. --hook antigravity-stop"
-CLAUDE_CMD = 'python3 "${CLAUDE_PROJECT_DIR:-.}/scripts/check-docs-and-layout.py" --repo "${CLAUDE_PROJECT_DIR:-.}" --hook claude-stop'
+AGY_CMD = (
+    "sh -c 'if [ -f ../scripts/check-docs-and-layout.py ]; then "
+    "exec python3 ../scripts/check-docs-and-layout.py --repo .. --hook antigravity-stop; "
+    "elif [ -f scripts/check-docs-and-layout.py ]; then "
+    "exec python3 scripts/check-docs-and-layout.py --repo . --hook antigravity-stop; "
+    "else printf \"{}\\n\"; fi'"
+)
+CLAUDE_CMD = (
+    'sh -c \'root="${CLAUDE_PROJECT_DIR:-.}"; '
+    'if [ -f "$root/scripts/check-docs-and-layout.py" ]; then '
+    'exec python3 "$root/scripts/check-docs-and-layout.py" --repo "$root" --hook claude-stop; '
+    'else printf "{}\\n"; fi\''
+)
 
 
 def load_json_dict(path: Path) -> dict:

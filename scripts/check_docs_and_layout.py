@@ -124,7 +124,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     ],
     "agents_warn_ratio": 0.8,
     "agents_max_lines": 150,
-    "agents_max_bytes": 10240,
+    "agents_max_bytes": 12288,
     "core_warn_ratio": 0.8,
     "core_max_lines": 100,
     "core_max_bytes": 6144,
@@ -322,7 +322,7 @@ def is_archive_doc(rel: str, text: str, cfg: dict[str, Any]) -> bool:
             return True
     if rel in set(cfg["archive_paths"]):
         return True
-    if rel == "docs/adr/README.md":
+    if rel in {"docs/adr/README.md", "docs/specs/README.md"}:
         return False
 
     header_lines = text.splitlines()[:15]
@@ -453,7 +453,7 @@ def check_layout_and_hygiene(
             elif basename.endswith(".lock") and basename not in lock_exceptions:
                 errors.append(
                     f"Forbidden runtime lock file tracked in git: `{rel}`. Remove with `git rm --cached {rel}` "
-                    "(or add legitimate package lockfiles to `forbidden_lock_exceptions` in `.docguard.json`)."
+                    "(or add legitimate package lockfiles to `extra_forbidden_lock_exceptions` in `.docguard.json`)."
                 )
 
 
@@ -479,19 +479,14 @@ def check_tree_bidirectional_sync(
     top_files = set(cfg["allowed_root_files"])
 
     indexed_paths: set[str] = set()
-    in_fence = False
     backtick_re = re.compile(r"`([^`\n]+)`")
     path_token_re = re.compile(r"[\w./+@~()-]+")
     placeholder_tokens = ("<", ">", "*", "…", "...", "X.Y", "NNNN")
 
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            in_fence = not in_fence
+    for _, clean_line, excluded in _strip_html_comments_from_lines(text.splitlines()):
+        if excluded:
             continue
-        if in_fence:
-            continue
-        for match in backtick_re.finditer(line):
+        for match in backtick_re.finditer(clean_line):
             token = match.group(1).strip()
             if not token or any(p in token for p in placeholder_tokens) or any(ch.isspace() for ch in token):
                 continue
@@ -607,22 +602,18 @@ def check_markdown_links_budgets_and_antilog(
 
         lines = text.splitlines()
         archive = is_archive_doc(rel, text, cfg)
-        if rel.startswith("docs/specs/") and not archive:
+        if rel.startswith("docs/specs/") and rel != "docs/specs/README.md" and not archive:
             active_specs.append(rel)
 
         # 1. Zero broken relative markdown links (across ALL docs, including archives).
-        in_fence = False
-        for idx, line in enumerate(lines, start=1):
-            trimmed = line.strip()
-            if trimmed.startswith("```") or trimmed.startswith("~~~"):
-                in_fence = not in_fence
-                continue
-            if in_fence:
+        cleaned_lines = _strip_html_comments_from_lines(lines)
+        for idx, line, excluded in cleaned_lines:
+            if excluded:
                 continue
             clean_line = INLINE_CODE_RE.sub("", line)
             for match in LINK_RE.finditer(clean_line):
                 target = match.group(1) or match.group(2)
-                if target.startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
+                if target.lower().startswith(("http://", "https://", "mailto:", "file://", "data:", "#")):
                     continue
                 path_part = target.split("#", 1)[0].split("?", 1)[0]
                 if not path_part:
@@ -683,13 +674,8 @@ def check_markdown_links_budgets_and_antilog(
                         "Keep per-file catalogs in `docs/TREE.md` rather than duplicating them in `README.md`."
                     )
             if banned_prefixes:
-                in_fence_rm = False
-                for idx, line in enumerate(lines, start=1):
-                    trimmed = line.strip()
-                    if trimmed.startswith("```") or trimmed.startswith("~~~"):
-                        in_fence_rm = not in_fence_rm
-                        continue
-                    if in_fence_rm:
+                for idx, line, excluded in cleaned_lines:
+                    if excluded:
                         continue
                     clean_line = INLINE_CODE_RE.sub("", line)
                     for match in LINK_RE.finditer(clean_line):
@@ -1360,7 +1346,7 @@ def check_tasks_and_specs_lifecycle_and_links(
     for subdir in ("tasks", "specs"):
         base = repo_root / "docs" / subdir
         for rel in walk_disk_files(base, repo_root, ignored_dirs):
-            if not rel.endswith(".md"):
+            if not rel.endswith(".md") or rel == "docs/specs/README.md":
                 continue
             path = repo_root / rel
             try:
@@ -1408,13 +1394,8 @@ def check_tasks_and_specs_lifecycle_and_links(
             )
             is_migratable = subdir == "tasks" or is_delta_spec
             if check_links and is_migratable:
-                in_fence = False
-                for idx, line in enumerate(text.splitlines(), start=1):
-                    trimmed = line.strip()
-                    if trimmed.startswith("```") or trimmed.startswith("~~~"):
-                        in_fence = not in_fence
-                        continue
-                    if in_fence:
+                for idx, line, excluded in _strip_html_comments_from_lines(text.splitlines()):
+                    if excluded:
                         continue
                     clean_line = INLINE_CODE_RE.sub("", line)
                     for match in LINK_RE.finditer(clean_line):
@@ -1520,7 +1501,7 @@ def check_tree_archive_status_sync(
             for m_path in backtick_re.finditer(cells[0]):
                 rel = m_path.group(1).strip()
                 is_adr = rel.startswith("docs/adr/") and rel != "docs/adr/README.md" and rel.endswith(".md")
-                is_spec = rel.startswith("docs/specs/") and rel.endswith(".md")
+                is_spec = rel.startswith("docs/specs/") and rel != "docs/specs/README.md" and rel.endswith(".md")
                 if not (is_adr or is_spec):
                     continue
                 doc_path = repo_root / rel

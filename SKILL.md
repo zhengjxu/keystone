@@ -17,36 +17,37 @@ description: >-
 1. **机械强制优先于文字叮嘱**：凡能靠编译器、类型系统、Linter 或测试拦截的约束，一律优先转成可执行检查（报错写清改法），再删冗余文字。
 2. **L0 / L1 / L2 渐进式披露与静 / 热 / 冷分层架构**：
    - **L0 · 必读极薄入口（每次会话必读）**：
-     - `AGENTS.md`（`≤ 150` 行 / `≤ 10 KiB`，`CLAUDE.md`/`GEMINI.md` 软链至此）：给 Agent 看的执行手册、自动化门禁、通用工程纪律、操作红线与渐进式披露路由；
+     - `AGENTS.md`（`≤ 150` 行 / `≤ 12 KiB`，`CLAUDE.md`/`GEMINI.md` 软链至此）：给 Agent 看的执行手册、自动化门禁、通用工程纪律、操作红线与渐进式披露路由；
      - `docs/CORE.md`（按需建置，**只要存在则必读**，`≤ 100` 行 / `≤ 6 KiB`）：项目宪章——使命愿景、核心原则、价值观取舍与明确长期非目标（与 `docs/ARCHITECTURE.md` 严格分离，避免在 `AGENTS.md` 重复抄写）。
    - **L1 · 人类驾驶舱与检索索引地图（接手任务先扫，不盲目全读全文）**：
-     - `docs/PROGRESS.md`（`≤ 300` 行 / `≤ 16 KiB`、单行 `≤ 600` B）：纯 Markdown 项目首页与驾驶舱——最顶部 10~15 行固定为「驾驶舱速览」（当前 AI 在干啥 / 等人工拍板或验收 / 全景快捷导航），下方依次为全部 Milestone 总览表、当前活跃区与近 8 条交接；
+     - `docs/PROGRESS.md`（`≤ 300` 行 / `≤ 16 KiB`、单行 `≤ 600` B）：纯 Markdown 项目首页与驾驶舱——顶部 10~15 行固定为「驾驶舱速览」（全局焦点与待人工拍板/验收指针，不展开各阶段细节），下方依次为全部 Milestone 总览、活跃任务概要区（不限死 1 行、不堆流水账，附跳转至 `docs/tasks/`）与近 8 条交接；
      - `docs/TREE.md`（不限总行、双向强守卫）：**仓库版 `llms.txt`**——从热到冷分区排列（活跃现行在前、源码脚本居中、冷归档在后），**每条必须写清检索导向的一句话触发摘要**（什么场景读它 / 核心结论是什么），让 Agent 扫 1 行索引即可决定是否加载全文；
-     - 专题单表索引：`docs/IDEAS.md`（想法漏斗）、`docs/adr/README.md`（决策索引）。
+     - 专题索引与约定：`docs/IDEAS.md`（想法漏斗）、`docs/adr/README.md`（决策索引与模板）、`docs/specs/README.md`（规格选用规则与基线/增量精简骨架）。
    - **L2 · 按需命中后加载全文（绝不开局全量灌入）**：
      - **现行接口契约**：`docs/INTERFACE_CONTRACTS.md`（**改协议/接口/Schema 前必读**；不限总行数，机械禁止变更台账标题、禁止单行超 600 B、禁止围栏抄写源码/SQL DDL）；
      - **纯技术架构蓝图**：`docs/ARCHITECTURE.md`（按需建置：系统全景图、Mermaid 数据流、子系统模块边界与演进路线，不混入愿景价值观）；
-     - **基线总 Spec + 轻量增量 Spec（`docs/specs/`）**：基线主 Spec 写清产品规格、Milestone/Step 规划与可量化 DoD，定稿后非大版本/合并需求不动；新 Feature、架构小改造或改变故障语义的复杂修复**优先新建 50~120 行轻量增量专项 Spec**（头部标明所属基线与状态），不硬揉几百行基线大 Spec，满足任一合并门槛（见 **Mode C-2**）后合入基线；
+     - **基线总 Spec + 轻量增量 Spec（`docs/specs/`）**：以**「改完后既有 Spec 正文是否还能完整、准确地描述当前系统」**为唯一判据——尚无定稿基线时首建基线主 Spec；**已有定稿基线后，凡新增 Feature，或新增/改变既有 Spec 覆盖的行为、故障/状态语义或已写入 Spec 的架构/契约约束（含兼有纯纠偏与新语义的混合修复），实施前必须新建或补充同主题活跃增量 Spec（篇幅按需），不得把新/改正文直接塞进定稿基线**（基线正文仅跨大版本演进、**Mode C-2** 合入或无语义导航勘误可改）；配 `docs/specs/README.md` 自带选用规则与精简骨架；
      - **架构决策（`docs/adr/`）**：只追加不改写，记录为何选 A 否决 B（旧篇在头部与 `adr/README.md` 双向标 `Superseded`/已被取代原文留档）；
      - **运维与验收手册（`docs/runbook/`，对应 Ops）**：只沉淀可重复执行的构建、发版、监控、验收与排障 SOP，复杂项目可按主题拆多篇（严禁堆积一次性历史验收流水）；
      - **项目总览 `README.md`（面向人类读者）**：用于对外项目简介、使用说明与顶层导航——**默认不限制行数与字节数**（按需可在 `.docguard.json` 开启），但仍受 0 断链守卫与冷归档防清单化保护（默认禁直链 `docs/research/`、`docs/references/`、`docs/archive/` 单文件，**严禁充当影子 `TREE.md`**）。
    - **想法漏斗（`docs/IDEAS.md`，按需建置，人机权责分明）**：
      - 回答**“做不做”**的一行一条收件箱（`IDEA-001` 编号，状态 `inbox` / `assessing` / `go` / `parked` / `killed` + 来源锚点）；
      - **人 + Agent 均可追加 `inbox`**（5 秒低摩擦捕获瞬时灵感、审查次要隐患、Spec 刻意排除的非目标，绝不塞进 `PROGRESS.md` 或烂在聊天里）；启动调研即改 `assessing` 并外链 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)）；**`go` / `parked` / `killed` 终态拍板权归人**（Agent 不得擅自改 `go` 开工或把人的想法标 `killed`）。
-   - **活跃执行记账（两档共享冷热分离闭环，与 Spec 清晰解耦）**：
-     - **档位 1（常规单线）**：在 `docs/PROGRESS.md` §3 直接展开当前 Milestone 打勾与执行事实；结项走 **Mode C-1** 原文切入 `docs/archive/` 并折叠为 1 行；
-     - **档位 2（多线并行 / 疑难排查 / AI 全自主运行）**：按需在 `docs/tasks/<id>-<topic>.md` 扁平落盘（顶部锚定对应 Spec，不限体积、**不硬套僵硬模板**），遵守**实时刷新纪律**——每完成一小步或切换上下文/等待前实时刷新背景、关键思路（含已排除路径）、改动与进度，并在阶段推进或出现阻塞/待人工介入时同步更新 `docs/PROGRESS.md` 顶部驾驶舱；结项走 **Mode C-1** 原文迁 `docs/archive/`。
+   - **活跃执行记账（`PROGRESS` 概要 + `tasks` 流水账统一单轨，与 Spec 清晰解耦）**：Spec 只写目标行为、边界与 DoD，禁写施工流水；
+     - **`docs/tasks/<topic>.md`（统一承接执行流水账）**：除单回合 1~2 行纯微修（无后续跟踪/验收需求）外，凡需推进、排查、验证或跨回合跟进的工作，实施前均新建或续写同主题 `docs/tasks/<topic>.md`（顶部锚定对应 Spec/模块，不限体积、**不硬套僵硬模板**，单回合闭环工作可精简记录并在结项时直接归档），遵守**实时刷新纪律**——每完成一小步或切换上下文/等待前实时刷新背景、关键思路（含已排除路径）、改动与实测进度；结项走 **Mode C-1** 原文迁 `docs/archive/`；
+     - **`docs/PROGRESS.md`（只做总览与概要，绝不堆流水账）**：顶部「驾驶舱速览」只写全局焦点与待人工拍板/验收指针（不展开各阶段提交号和测试细节）；§3「活跃任务区」按任务写清现状概要与 `docs/tasks/` 跳转链接（不限死 1 行、不堆逐轮排错/测试流水账），阶段变化或遇阻塞/待人工介入时同步刷新顶部驾驶舱。
    - **无损冷归档区（`docs/archive/`、`docs/research/`，以及兼容旧仓的 `docs/product-research/`、`docs/references/`、历史 Spec、`Superseded` ADR）**：
      - **统一调研收口**：新项目将竞品对比、技术调研与外部原件统一落 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)，在 `TREE.md` 用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分）；守卫脚本继续向后兼容旧仓已有的 `product-research/` 与 `references/`；
-     - **物理扁平保 0 断链**：`docs/archive/` 严守第 2 层扁平结构（`docs/archive/<file>.md`，不建第 3 层子目录）；在 `docs/specs/`、`docs/tasks/` 内引用同目录文件时统一写 `../specs/...` 或 `../tasks/...`（不用裸文件名），确保迁入 `docs/archive/` 时出链零修改，迁移后同步更新全仓（含 `docs/archive/` 内）指向该文件的入链即可保持 0 断链；在 `docs/TREE.md` 冷归档区按 `[已合入 · Spec]` / `[已结项 · Task]` 标签分栏展示；
+     - **物理扁平保 0 断链**：`docs/archive/` 严守第 2 层扁平结构（`docs/archive/<file>.md`，不建第 3 层子目录）；在 `docs/specs/`、`docs/tasks/` 内引用同目录文件时统一写 `../specs/...` 或 `../tasks/...`（不用裸文件名），确保迁入 `docs/archive/` 时出链零修改，迁移后同步更新全仓（含 `docs/archive/` 内）指向该文件的入链即可保持 0 断链；在 `docs/TREE.md` 冷归档区按 `[已合入 vX.Y · Spec]` / `[已结项 · Task]` 标签分栏展示；
      - 冷归档区**原文永久留存不压缩、豁免体积上限、永不默认加载**，仍受 `docs/` 白名单、`TREE.md` 双向索引与全仓 **0 断链** 守卫。
 3. **存量审计先评审再动手**：进入 Audit 模式时，必须先只读盘点并提交方案让用户 Review，**获批前严禁修改或删除任何文件**。
 4. **全场景四条工程判断基线（Mode A 与 Mode B 均须落入 `AGENTS.md`，任何任务场景均无例外遵守）**：
    - **`Spec-Anchored`（规格锚定）与单一索引红线**：**无论代码开发、配置调整、调研分析、测试验证、发布运维还是外部文档归档，均无例外遵守“文档先行 → 实施验证 → 回刷文档”与“每类内容只有一个去处”**：
-     - **先锚定再动手，改完必回刷**：新功能、行为/故障语义变更、跨模块/架构重构、调研分析或重大验证/发布 SOP 变更前，先在对应受管文档落锚点（`docs/specs/` 增量 Spec 优先、`INTERFACE_CONTRACTS.md`、`ARCHITECTURE.md`、编号 ADR、`docs/runbook/`、`docs/research/`、`docs/tasks/`，目录/文件变动同步 `TREE.md`），再写代码或跑实验，完成后回刷对应受管文档与状态面；
-     - **轻量豁免**：只读问答、常规单次跑测，以及不改既定 Spec 行为/故障语义与契约的 Bug 纠偏修复、1 行微修或纯内部重构免造新 Spec（仍须核验既有契约并补测试；若涉及目录、权威源码路径或模块边界，照常同步 `TREE.md`/`INTERFACE_CONTRACTS.md`/`ARCHITECTURE.md`）；
+     - **先锚定再动手，改完必回刷**：按实际语义定级（唯一试金石：**改完后既有 Spec 正文是否还能完整、准确描述当前系统**；兼有纠偏与新/改语义时整体按语义变更处理，不套用纯纠偏豁免）。尚无定稿基线时首建基线 Spec；**已有定稿基线时，凡新增功能，或新增/改变既有 Spec 覆盖的行为、故障/状态语义或已写入 Spec 的架构/契约约束，实施前必须新建或补充同主题活跃增量 Spec（篇幅按需），不得把新/改正文塞进定稿基线**（基线正文仅跨大版本演进、Mode C-2 合入或无语义导航勘误可改）；跨模块/架构重构、调研或重大 SOP 变更，实施前按需先锚定对应受管文档（`INTERFACE_CONTRACTS.md` / `ARCHITECTURE.md` / 编号 ADR / `docs/runbook/` / `docs/research/`），目录/文件变动时同步 `TREE.md`，完成后回刷对应受管文档与状态面；
+     - **轻量豁免**：只读问答、常规单次跑测，以及**既有 Spec 逐条依然为真**的纯恢复原契约纠偏、不触碰 Spec 条款的纯内部重构、1~2 行纯微修或纯排查调研免造新 Spec（仍须核验既有契约并补测试；涉及目录、架构边界或权威源码路径照常同步对应受管文档与 `TREE.md`；需推进/验收时按下一条落 `docs/tasks/` 并锚定既有 Spec）；
+     - **规格、概要与流水账三层分离**：`docs/specs/` 只写目标行为、边界与 DoD，禁写施工流水；除单回合 1~2 行纯微修（无后续跟踪/验收需求）外，凡需推进、排查、验证或跨回合跟进的工作均新建或续写同主题 `docs/tasks/<topic>.md` 记录完整流水账；`PROGRESS.md` §3 只写各活跃任务现状概要与跳转（不限死 1 行、不堆流水账），顶部驾驶舱只写全局焦点与待人工介入；
      - **严格分栏与单一索引**：新增/迁移文档禁平铺 `docs/` 一级目录（受管文件除外）或自造野目录；竞品对比、调研与外部原件统一入 `docs/research/`；全部文件登记 `docs/TREE.md` 并附检索导向一句话摘要，`README.md` 禁当文件清单；
-   - **小步串行、先核 Spec 与实时刷新**：大任务拆小步、派活带可执行 DoD；验收先逐条核对 Spec 功能达成与强断言覆盖，再看测试绿灯与截图；长任务/疑难排查/全自主运行每完一小步实时刷新活跃过程文档，阶段变化或遇阻塞同步刷新 `PROGRESS.md` 顶部驾驶舱；
+   - **小步串行、先核 Spec 与实时刷新**：大任务拆小步、派活带可执行 DoD；验收先逐条核对 Spec 功能达成与强断言覆盖，再看测试绿灯与截图；推进中每完一小步或切换上下文前实时刷新 `docs/tasks/`，阶段变化或遇阻塞/待人工介入同步刷新 `PROGRESS.md` 顶部驾驶舱；
    - **同类通查**：指出一处遗漏须立即排查同类问题并一次补齐；
    - **三层防复发沉淀与全状态面收口**：修 Bug/纠错后按下方三层自上而下闭环；会话结束前核对 6 类状态文件（`tasks/`、`PROGRESS.md`、`IDEAS.md`、活跃 Spec 状态标与 DoD、`adr/README.md` 与旧 ADR `Superseded`、`TREE.md` 版本号与状态列）。
 
@@ -59,9 +60,9 @@ description: >-
 1. **第 1 层 — 改类型 / 接口结构（上下文 0 B）**：通过强类型枚举、可失败构造器或 API 约束让错误在编译期/调用期根本写不出来。
 2. **第 2 层 — 补机械守卫测试 / Linter + 脱敏夹具（上下文 0 B）**：落入原生守卫或回归单测并留存脱敏样本（`Fixtures/`），断言报错信息直接写明原因与改法。语言对照见 [references/mechanical-guards-catalog.md](./references/mechanical-guards-catalog.md)。
 3. **第 3 层 — 必须落文字时按职责精准分流（严禁向热区塞流水账）**：
-   - **权威现行文档（就地更新）**：外部协议与宿主怪癖 → `docs/INTERFACE_CONTRACTS.md`；架构取舍与否决方案 → `docs/adr/NNNN-*.md`；架构拓扑变化 → `docs/ARCHITECTURE.md`；需求/计划变更与评审避坑 → 当期 `docs/specs/`（优先轻量增量 Spec）；可复用验收与排障步骤 → `docs/runbook/`；
-   - **跨仓工程判断纪律**：仅当无法机械化且跨全仓反复适用时才写入 `AGENTS.md`（受 `≤ 150` 行 / `≤ 10 KiB` 守卫，满 80% 提醒，新增前先审视有无老规则已转测试可删）；产品原则/长期非目标入 `docs/CORE.md`（`≤ 100` 行 / `≤ 6 KiB`）；
-   - **执行过程与单次排错明细**：写入热区执行区（`PROGRESS.md` 或 `docs/tasks/`），结项原文迁 `docs/archive/`；行级改动留给原子 `Git Commit`（`PROGRESS.md` 仅留 1 行结果与短 SHA）。
+   - **权威现行文档（就地更新）**：外部协议与宿主怪癖 → `docs/INTERFACE_CONTRACTS.md`；架构取舍与否决方案 → `docs/adr/NNNN-*.md`；架构拓扑变化 → `docs/ARCHITECTURE.md`；改变既有 Spec 条款或新增行为/故障语义 → `docs/specs/`（已有定稿基线时必建或补充同主题活跃增量 Spec，基线正文仅跨大版本/Mode C-2/导航勘误可改）；可复用验收与排障步骤 → `docs/runbook/`；
+   - **跨仓工程判断纪律**：仅当无法机械化且跨全仓反复适用时才写入 `AGENTS.md`（受 `≤ 150` 行 / `≤ 12 KiB` 守卫，满 80% 提醒，新增前先审视有无老规则已转测试可删）；产品原则/长期非目标入 `docs/CORE.md`（`≤ 100` 行 / `≤ 6 KiB`）；
+   - **执行过程与单次排错明细**：统一写入 `docs/tasks/<topic>.md`（`PROGRESS.md` §3 仅维护任务概要），结项原文迁 `docs/archive/`；行级改动留给原子 `Git Commit`（`PROGRESS.md` 交接表仅留 1 行结果与短 SHA）。
 
 ---
 
@@ -72,7 +73,7 @@ description: >-
    - 根目录：`AGENTS.md`（[resources/AGENTS.md.tmpl](./resources/AGENTS.md.tmpl)）+ 软链 `CLAUDE.md`/`GEMINI.md -> AGENTS.md`；若为全新空白仓库，同时基于 [resources/README.md.tmpl](./resources/README.md.tmpl) 补齐最小 `README.md` 与 `.gitignore`（含 `*.sqlite*`/`.env`/`.DS_Store`）；
    - `docs/TREE.md`（[resources/TREE.md.tmpl](./resources/TREE.md.tmpl)）、`docs/PROGRESS.md`（[resources/PROGRESS.md.tmpl](./resources/PROGRESS.md.tmpl)）、`docs/INTERFACE_CONTRACTS.md`（[resources/INTERFACE_CONTRACTS.md.tmpl](./resources/INTERFACE_CONTRACTS.md.tmpl)）；
    - 推荐同步创建 `docs/CORE.md`（[resources/CORE.md.tmpl](./resources/CORE.md.tmpl)，宪章 L0 必读）；按项目复杂度可选创建 `docs/ARCHITECTURE.md`（[resources/ARCHITECTURE.md.tmpl](./resources/ARCHITECTURE.md.tmpl)）与 `docs/IDEAS.md`（[resources/IDEAS.md.tmpl](./resources/IDEAS.md.tmpl)）；
-   - `docs/specs/{{VERSION}}-<slug>-spec.md`（[resources/SPEC.md.tmpl](./resources/SPEC.md.tmpl)；后续增量需求用 [resources/DELTA_SPEC.md.tmpl](./resources/DELTA_SPEC.md.tmpl)）、`docs/adr/README.md`（[resources/ADR_README.md.tmpl](./resources/ADR_README.md.tmpl)）、`docs/runbook/acceptance.md`（[resources/ACCEPTANCE_RUNBOOK.md.tmpl](./resources/ACCEPTANCE_RUNBOOK.md.tmpl)）；
+   - `docs/specs/README.md`（[resources/SPECS_README.md.tmpl](./resources/SPECS_README.md.tmpl)）与 `docs/specs/{{VERSION}}-<slug>-spec.md`（[resources/SPEC.md.tmpl](./resources/SPEC.md.tmpl)；后续增量需求用 [resources/DELTA_SPEC.md.tmpl](./resources/DELTA_SPEC.md.tmpl)）、`docs/adr/README.md`（[resources/ADR_README.md.tmpl](./resources/ADR_README.md.tmpl)）、`docs/runbook/acceptance.md`（[resources/ACCEPTANCE_RUNBOOK.md.tmpl](./resources/ACCEPTANCE_RUNBOOK.md.tmpl)）；
    - **空白仓路径与可选文档链接对齐（防 Day-0 断链与过期报错）**：凡未创建的可选文档（如 `CORE.md`、`ARCHITECTURE.md`、`IDEAS.md`）或尚未建立的清单/源码目录，必须同步从 `AGENTS.md`、`README.md`、`PROGRESS.md`、`CORE.md`、`ARCHITECTURE.md` 与 `docs/TREE.md` 中移除对应链接或条目，待实际创建时再补登；
    - *按需目录*：`docs/research/`（[resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)）、`docs/tasks/`（[resources/TASK.md.tmpl](./resources/TASK.md.tmpl)）与 `docs/archive/` 均按需创建，不放空壳 `.gitkeep`，且在无文件时勿用裸目录反引号写入 `TREE.md`。
 3. **安装可执行守卫脚本与双层钩子**：复制 [scripts/check_docs_and_layout.py](./scripts/check_docs_and_layout.py) → `scripts/check-docs-and-layout.py`、[scripts/install_git_hooks.sh](./scripts/install_git_hooks.sh) → `scripts/install-git-hooks.sh` 与 [scripts/install_agent_hooks.sh](./scripts/install_agent_hooks.sh) → `scripts/install-agent-hooks.sh`（赋 `+x`，注意连字符文件名）；按需配 `.docguard.json`（键名速查见 [references/audit-rubric.md](./references/audit-rubric.md)）并登记 `TREE.md`；获批则装 Git `pre-commit` 与工作区 Agent `Stop` 钩子。
@@ -103,15 +104,14 @@ description: >-
 触发条件：某个 Milestone / `docs/tasks/` 单项完成结项，或 `PROGRESS.md` 撞上 80% 提醒（`≥ 240` 行或 `≥ 13,107 B`）/ 100% 硬拦截（`> 300` 行或 `> 16,384 B`）。
 
 1. **原文冷归档（不丢失任何可核查事实，且保持 0 断链）**：
-   - **档位 1（`PROGRESS.md` 活跃 Milestone 结项）**：将完整执行清单与实测记录原文切出至 `docs/archive/<milestone>-execution-log.md`（顶部标 `[历史归档]`）；因深度由 1 变为 2，文内相对链接统一补一层 `../`；
-   - **档位 2（`docs/tasks/` 单项或单 topic 结项）**：将对应 `docs/tasks/<id>-<topic>.md` 头部状态改为 `[历史归档]` 后**原文不压缩迁入 `docs/archive/`**（同属第 2 层，使用 `../` 规范写的出链零修改），并全局检索更新全仓（含 `PROGRESS.md`、`IDEAS.md` 及既有 `docs/archive/`）指向原路径的入链；
-   - 同时在 `PROGRESS.md` 保留折叠前完整快照 `git show <sha>:docs/PROGRESS.md` 指针作双保险。
-2. **折叠活看板并收口全状态面**：更新 `PROGRESS.md` 顶部「驾驶舱速览」，在 Milestone 总览表折叠为 1 行（附归档链接与真实 commit SHA），交接日志保留近 8 条（单行 `≤ 600` B），同步核对 `IDEAS.md`、活跃 Spec 状态与 `adr/README.md`。
+   - 将已结项的 `docs/tasks/<topic>.md` 头部状态改为 `[历史归档]` 后**原文不压缩迁入 `docs/archive/`**（同属第 2 层，使用 `../` 规范写的出链零修改），并全局检索更新全仓（含 `PROGRESS.md`、`IDEAS.md` 及既有 `docs/archive/`）指向原路径的入链；
+   - 若旧仓尚有直接展开在 `PROGRESS.md` §3 的历史执行清单，结项时整段原文切出至 `docs/archive/<milestone>-execution-log.md`（头部标 `[历史归档]`，深度 1→2 文内相对链接补一层 `../`）；同时在 `PROGRESS.md` 保留折叠前完整快照 `git show <sha>:docs/PROGRESS.md` 指针作双保险。
+2. **折叠活看板并收口全状态面**：更新 `PROGRESS.md` 顶部「驾驶舱速览」；**Milestone 结项**在 Milestone 总览表折叠为 1 行（附归档链接与真实 commit SHA），**非 Milestone 独立 `docs/tasks/` 结项**则从 §3 移除并在近 8 条交接留 1 行（附归档链接与真实 SHA，单行 `≤ 600` B）；同步核对 `IDEAS.md`、活跃 Spec 状态与 `adr/README.md`。
 3. **同步索引与复验**：同步更新 `docs/TREE.md`（若最后一个 `docs/tasks/*.md` 已迁走，确保无裸目录反引号残留），运行 `python3 scripts/check-docs-and-layout.py` 确认 0 error、0 断链、0 软警告。
 
 ### Mode C-2：增量 Spec 合入基线（Spec Compaction）
-触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（默认 `> 4` 份，`check-docs-and-layout.py` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
+触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，`check-docs-and-layout.py` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
 
-1. **吸收进基线主 Spec**：将已验收落地的增量专项 Spec 中长期有效的产品行为、边界规则与 DoD 吸收进现行（或新版）基线主 Spec，并同步核对 `docs/ARCHITECTURE.md`、`docs/INTERFACE_CONTRACTS.md` 与（若有）条款追踪测试映射表。
-2. **增量原文冷归档与入链同步（不删除、0 断链）**：将已合入的增量 Spec 头部状态改为 `[已合入 vX.Y · 历史归档]`（附基线主 Spec 链接），直接从 `docs/specs/` 迁入扁平的 `docs/archive/`（因文内同级引用已用 `../specs/...`，出链零修改）；随后全局检索并更新全仓（含 `PROGRESS.md`、`IDEAS.md`、`docs/tasks/` 与既有 `docs/archive/`）指向原 `specs/<delta>.md` 路径的入链。
+1. **吸收进基线主 Spec**：新需求将使活跃 Spec `> 4` 份时，先将**已验收落地**的旧增量中长期有效的产品行为、边界规则与 DoD 吸收进现行（或新版）基线主 Spec，再为新需求新建增量 Spec（不把未实现需求塞进定稿基线）；若既有增量均未验收，优先推进收口或经人拍板在 `.docguard.json` 临时调高软阈值，严禁强行合入未验收规格；同步核对 `docs/ARCHITECTURE.md`、`docs/INTERFACE_CONTRACTS.md` 与（若有）条款追踪测试映射表。
+2. **增量原文冷归档与入链同步（不删除、0 断链）**：将已合入的增量 Spec 头部状态改为 `[已合入 vX.Y · 历史归档]`（附基线主 Spec 链接），直接从 `docs/specs/` 迁入扁平的 `docs/archive/`（因文内同级引用已用 `../specs/...`，出链零修改）；随后全局检索并更新全仓（含 `PROGRESS.md`、`IDEAS.md`、`docs/tasks/`、既有 `docs/archive/` 及含具体增量链接的 `AGENTS.md`）指向原 `specs/<delta>.md` 路径的入链。
 3. **同步索引与复验**：更新 `docs/TREE.md`（在冷归档区标 `[已合入 vX.Y · Spec]`），运行 `python3 scripts/check-docs-and-layout.py` 确认 0 error、0 断链且活跃 Spec 告警消除。
