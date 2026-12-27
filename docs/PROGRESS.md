@@ -4,9 +4,9 @@
 > **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 触发 Mode C-1 归档折叠）；未验证严禁标 `DONE`。
 
 ## 驾驶舱速览（10 秒看清全局）
-- **当前版本与运行态**：`v0.1`（`main` · 最新提交 `0ef0602`）· M1 v2 视觉风格与 Tab 总览契约已拍板冻结，进入 **Go 后端编码**
-- **正在进行（AI 在干啥）**：协作任务 `fm_b0ad9175d51b` 进入 **`m1_go_backend`** — Claude Code 实现 Go 底座（`go.mod`、`cmd/context-infra`、`internal/model`、`internal/render` 裸渲染、`internal/server` 500ms 轮询 + SSE + 单测），完工后送 Codex 审查
-- **等我介入（待拍板 / 待验收）**：暂无阻塞项；M1 前后端编码与 Codex 审查均在自主闭环内推进，预计在 M1 双仓实测或 M2 伴生站终验时再请人工介入
+- **当前版本与运行态**：`v0.1`（`main` · 最新提交 `72bf9dd`）· M1 Go 后端底座与 Codex 6 轮深度审查全部通过，进入 **M1 前端与渲染集成**
+- **正在进行（AI 在干啥）**：协作任务 `fm_b0ad9175d51b` 进入 **`m1_frontend_render`** — Claude Code 落盘 `internal/assets`（`go:embed` 冻结样式/交互 JS/gzipped `mermaid@11.17.2` + LICENSE + SHA-256 校验）与正式模板（SVG sprite、SSE 热刷新与页内重建失败条），完工后总控核文案并送 Codex 审查
+- **等我介入（待拍板 / 待验收）**：暂无阻塞项；M1 前端编码、Codex 审查与总控双仓实测均在自主推进闭环内，M2 伴生站验收后再请人工终验与拍板 M3
 - **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
@@ -35,7 +35,7 @@
 
 ### M1 执行清单（协作任务 `fm_b0ad9175d51b`）
 - [x] `m1_style_proto` + `m1_style_user_review`（`0ef0602`）：M1 样稿 v2（9 短词 Tab 总览表、聚焦左栏、分组里程碑卡、独立任务详情页与 `file://` CSP 实测）经总控文案终审与用户拍板冻结，临时样稿不入库防隐私泄露。
-- [ ] `m1_go_backend` + `m1_backend_review`：Claude Code 实现 `go.mod`、`cmd/context-infra`、`internal/model`、`internal/render`（裸渲染）与 `internal/server`（500ms 轮询 + SSE），Codex 审查闭合。
+- [x] `m1_go_backend` + `m1_backend_review`（`72bf9dd`）：Go 底座（`cmd/context-infra`、`internal/model`、`internal/render`、`internal/server`）完成 6 轮 Codex 深度审查，31 项问题（`B-1`–`B-31`）全数闭合，全量 `-race` 测试覆盖率 `83.5%–98.6%`。
 - [ ] `m1_frontend_render` + `m1_frontend_review` + `m1_verify`：嵌入已拍板风格与本地 `mermaid@11.17.2`，Codex 审查闭合，总控文案复核 + 双仓浏览器实测截图并打 M1 原子 commit。
 
 ---
@@ -46,3 +46,4 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 2026-12-26 | Bootstrap | `aac2fab` | 完成 M0 冷启动立项、与 Claude Code 方案对齐（三仓实测冷区规则 0 误报）、用户拍板 5 项决策并提交 M0 初始基线，`check-docs-and-layout.py` 0 error / 0 warning。 | 立即派发 `m1_style_proto` 给 Claude Code，完成后总控初核文案并交用户审阅风格。 |
 | 2026-12-26 | AGY + Claude | `0ef0602` | 完成 M1 视觉样稿 v2（24 页 0 外网、9 短词 Tab 状态表、分组里程碑卡与独立任务详情），总控文案终审与用户拍板通过并冻结契约，清理 `docs/ui/` 防内部内容入库。 | 立即派发 `m1_go_backend` 给 Claude Code 启动 Go 底座编码，完工后送 Codex 审查。 |
+| 2026-12-26 | AGY + Claude + Codex | `72bf9dd` | 完成 M1 Go 后端底座与 Codex 6 轮深度审查（`B-1`–`B-31` 全部 31 项清零，0 P0/P1/P2），全量 `-race` 与文档守卫全绿，同步 `TREE.md`/`INTERFACE_CONTRACTS.md`/`ARCHITECTURE.md`。 | 立即派发 `m1_frontend_render` 给 Claude Code 嵌入冻结样式、交互 JS 与本地 `mermaid@11.17.2`。 |
