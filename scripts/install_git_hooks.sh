@@ -74,6 +74,7 @@ fi
 
 if [[ -n "$CUSTOM_HOOKS_PATH" ]]; then
     echo "WARN: git config core.hooksPath is set to '$CUSTOM_HOOKS_PATH'; Git runs hooks from there instead of $HOOK_PATH." >&2
+    echo "      Invoke scripts/check-docs-and-layout.py from your custom hooksPath or unset core.hooksPath." >&2
 fi
 
 if [[ -f "$HOOK_PATH" ]] && ! grep -qF "$MARKER" "$HOOK_PATH" && [[ "$FORCE" -ne 1 ]]; then
@@ -95,6 +96,11 @@ fi
 
 ROOT_DIR="\$(git rev-parse --show-toplevel)"
 cd "\$ROOT_DIR"
+
+if [[ ! -f "scripts/check-docs-and-layout.py" ]]; then
+    echo "==> [pre-commit] Skipped: scripts/check-docs-and-layout.py not present on this branch."
+    exit 0
+fi
 
 echo "==> [pre-commit] Running repo contracts, TREE sync, link & anti-bloat guards..."
 python3 scripts/check-docs-and-layout.py

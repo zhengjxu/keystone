@@ -10,6 +10,13 @@ set -euo pipefail
 #   claude      -> .claude/settings.json   (Stop hook; decision: "block")
 #   all         -> installs both (default)
 #
+# Behavior & version-control contract:
+#   - Fail-open: returns `{}` (exit 0) if python3 or check-docs-and-layout.py is unavailable,
+#     when loop-guard flags (continuationActive / stop_hook_active) are set, or when SKIP_DOC_GUARDS=1.
+#   - Version control: commit `.agents/hooks.json` & `.claude/settings.json` (and register in
+#     docs/TREE.md) when sharing workspace hooks across a team, or add them to `.gitignore` /
+#     `.git/info/exclude` for local-only opt-in.
+#
 # Usage:
 #   ./scripts/install-agent-hooks.sh [--target antigravity|claude|all] [--uninstall]
 
@@ -66,17 +73,22 @@ uninstall = sys.argv[3] == "1"
 
 AGY_HOOK_NAME = "repo-contracts-guard"
 AGY_CMD = (
-    "sh -c 'if [ -f ../scripts/check-docs-and-layout.py ]; then "
-    "exec python3 ../scripts/check-docs-and-layout.py --repo .. --hook antigravity-stop; "
-    "elif [ -f scripts/check-docs-and-layout.py ]; then "
-    "exec python3 scripts/check-docs-and-layout.py --repo . --hook antigravity-stop; "
-    "else printf \"{}\\n\"; fi'"
+    "sh -c 'command -v python3 >/dev/null 2>&1 || { printf \"{}\\n\"; exit 0; }; "
+    "top=$(git rev-parse --show-toplevel 2>/dev/null || true); "
+    "for d in \"$top\" . ..; do "
+    "if [ -n \"$d\" ] && [ -f \"$d/scripts/check-docs-and-layout.py\" ]; then "
+    "exec python3 \"$d/scripts/check-docs-and-layout.py\" --repo \"$d\" --hook antigravity-stop; "
+    "fi; done; "
+    "printf \"{}\\n\"'"
 )
 CLAUDE_CMD = (
-    'sh -c \'root="${CLAUDE_PROJECT_DIR:-.}"; '
-    'if [ -f "$root/scripts/check-docs-and-layout.py" ]; then '
-    'exec python3 "$root/scripts/check-docs-and-layout.py" --repo "$root" --hook claude-stop; '
-    'else printf "{}\\n"; fi\''
+    "sh -c 'command -v python3 >/dev/null 2>&1 || { printf \"{}\\n\"; exit 0; }; "
+    "top=$(git rev-parse --show-toplevel 2>/dev/null || true); "
+    "for d in \"${CLAUDE_PROJECT_DIR:-}\" \"$top\" .; do "
+    "if [ -n \"$d\" ] && [ -f \"$d/scripts/check-docs-and-layout.py\" ]; then "
+    "exec python3 \"$d/scripts/check-docs-and-layout.py\" --repo \"$d\" --hook claude-stop; "
+    "fi; done; "
+    "printf \"{}\\n\"'"
 )
 
 
@@ -130,16 +142,28 @@ def handle_antigravity() -> None:
     print(f"==> Installed Antigravity Stop hook in {path}")
 
 
-def _is_managed_claude_entry(entry: object) -> bool:
-    if not isinstance(entry, dict):
-        return False
-    hooks = entry.get("hooks")
-    if not isinstance(hooks, list):
-        return False
-    return any(
-        isinstance(h, dict) and "--hook claude-stop" in str(h.get("command", ""))
-        for h in hooks
-    )
+def _is_managed_claude_hook(item: object) -> bool:
+    return isinstance(item, dict) and "--hook claude-stop" in str(item.get("command", ""))
+
+
+def _strip_managed_claude_hooks(stop_list: list) -> tuple[list, int]:
+    cleaned: list = []
+    removed = 0
+    for entry in stop_list:
+        if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+            cleaned.append(entry)
+            continue
+        orig_hooks = entry["hooks"]
+        kept_hooks = [h for h in orig_hooks if not _is_managed_claude_hook(h)]
+        diff = len(orig_hooks) - len(kept_hooks)
+        removed += diff
+        if diff == 0:
+            cleaned.append(entry)
+        elif kept_hooks:
+            updated = dict(entry)
+            updated["hooks"] = kept_hooks
+            cleaned.append(updated)
+    return cleaned, removed
 
 
 def handle_claude() -> None:
@@ -153,9 +177,8 @@ def handle_claude() -> None:
         if not isinstance(hooks_obj, dict) or not isinstance(hooks_obj.get("Stop"), list):
             print(f"==> No managed Stop hook in {path} (nothing removed).")
             return
-        before = len(hooks_obj["Stop"])
-        hooks_obj["Stop"] = [e for e in hooks_obj["Stop"] if not _is_managed_claude_entry(e)]
-        if len(hooks_obj["Stop"]) == before:
+        hooks_obj["Stop"], removed = _strip_managed_claude_hooks(hooks_obj["Stop"])
+        if removed == 0:
             print(f"==> No managed Stop hook in {path} (nothing removed).")
             return
         if not hooks_obj["Stop"]:
@@ -177,7 +200,7 @@ def handle_claude() -> None:
     stop_list = hooks_obj.setdefault("Stop", [])
     if not isinstance(stop_list, list):
         raise ValueError(f"{path}: 'hooks.Stop' must be a JSON array")
-    stop_list = [e for e in stop_list if not _is_managed_claude_entry(e)]
+    stop_list, _ = _strip_managed_claude_hooks(stop_list)
     stop_list.append(
         {
             "hooks": [

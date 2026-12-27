@@ -23,35 +23,38 @@
 | `README.md`（面向人类） | **默认不限制总行数/总字节**（`readme_max_lines = 0`、`readme_max_bytes = 0`，按需可在 `.docguard.json` 开启）；仍受 0 断链与默认禁直链 `docs/research/`、`docs/references/`、`docs/archive/` 单文件守卫 | `README.md` 面向人类读者，允许充分写清产品价值与使用指南，同时防止演变成重复维护的影子 `TREE.md` |
 | `AGENTS.md`（L0 必读） | **80% 温和提醒**（`≥ 120` 行或 `≥ 9,830` B）；**100% 硬拦截**（`> 150` 行或 `> 12,288` B） | 每次会话默认全量注入；适配中文 UTF-8 复杂项目红线与渐进披露路由，同时守死防膨胀上限 |
 | `docs/CORE.md`（L0 必读，可选建置） | 存在时启用：**80% 温和提醒**（`≥ 80` 行或 `≥ 4,915` B）；**100% 硬拦截**（`> 100` 行或 `> 6,144` B） | 宪章作为 L0 必读须保持精炼（使命、核心原则、价值观、长期非目标），架构图归 `ARCHITECTURE.md` |
-| `docs/PROGRESS.md`（L1 驾驶舱） | **80% 温和提醒**（`≥ 240` 行或 `≥ 13,107` B）；**100% 硬拦截**（`> 300` 行或 `> 16,384` B）；单行 `≤ 600` B；交接日志表 `≤ 8` 行；禁留 `见提交`/`TBD`/`<sha>` 占位符；交接表与 `git show` 引用的 commit SHA 强校验真实存在 | 顶部 10~15 行「驾驶舱速览」（全局焦点与待人工介入，不展开各阶段细节）+ 全部 Milestone 总览 + 活跃任务概要（不限死 1 行、不堆流水账，附跳转至 `docs/tasks/`）+ 近 8 条交接；满 80% 走 Mode C-1 归档折叠，消灭占位符与笔误 SHA |
+| `docs/PROGRESS.md`（L1 驾驶舱） | **80% 温和提醒**（`≥ 240` 行或 `≥ 13,107` B）；**100% 硬拦截**（`> 300` 行或 `> 16,384` B）；单行 `≤ 600` B；交接日志表 `≤ 8` 行；禁留 `见提交`/`TBD`/`<sha>` 占位符；里程碑表、交接表与 `git show` 引用的 commit SHA 强校验真实存在 | 顶部 10~15 行「驾驶舱速览」（全局焦点与待人工介入，不展开各阶段细节）+ 全部 Milestone 总览 + 活跃任务概要（不限死 1 行、不堆流水账，附跳转至 `docs/tasks/`）+ 近 8 条交接；满 80% 走 Mode C-1 归档折叠，消灭占位符与笔误 SHA |
 | `docs/TREE.md`（L1 仓库版索引地图） | **不限制总行数/总字节**；强制与磁盘文件/子系统目录双向同步（支持中文/Unicode 文件名），且强制 ADR/Spec 归档状态列与文档头部状态一致 | 全仓唯一权威索引与渐进披露入口（热在前、冷在后，每条写检索导向一句话摘要，状态列零漂移） |
 | `docs/INTERFACE_CONTRACTS.md`（L2 改接口前必读） | **不限制总行数/总字节**；单行 `≤ 600` B；禁止 `#` 标题含 `接口变更台账`/`Change Ledger`/`Changelog`；禁止围栏内抄写源码/DDL 声明 | 随系统接口规模自然增长，按需加载不挤占非接口任务上下文，同时机械堵死流水账与过时抄码 |
 | `docs/ARCHITECTURE.md` / `docs/IDEAS.md`（按需建置） | 放行 `docs/` 一级目录，受 `TREE.md` 双向同步与 0 断链守卫；`IDEAS.md` 额外校验 `IDEA-NNN` 编号唯一且状态 ∈ `{inbox, assessing, go, parked, killed}` | `ARCHITECTURE.md` 专放系统架构与数据流图；`IDEAS.md` 专放人机低摩擦想法漏斗且防重号/非法态 |
 | `docs/specs/*.md`（基线 + 增量 Spec，不含 `README.md`） | 活跃（基线 + 活跃增量，不含 `README.md` 与历史归档）Spec 数量 `> 4`（默认 `max_active_specs = 4`）触发 **温和 `WARN`**；已标 `[已合入 ...]` 仍滞留 `docs/specs/` 触发 **`FAIL`**；增量 Spec 禁止同目录裸链接（须写 `../specs/...`）；`docs/specs/README.md` 豁免计数与状态列校验 | 已有定稿基线时，凡使既有 Spec 缺漏或失真的改动（含改写 Spec 内已写明架构/约束的重构与混合修复）实施前必建或补充同主题活跃增量 Spec（篇幅按需），基线正文仅跨大版本/Mode C-2/导航勘误可改；堆积时先合入已验收旧增量走 **Mode C-2** 并迁 `docs/archive/`（未验收增量禁强行合入） |
 | `docs/tasks/*.md`（统一执行流水账） | **不限制体积**（除单回合 1~2 行纯微修外，所有需推进/排查/验证的任务均新建或续写于此，`PROGRESS.md` §3 仅写概要）；已标 `[历史归档]` 仍滞留 `docs/tasks/` 触发 **`FAIL`**；禁止同目录裸链接（须写 `../tasks/...`）；受 `docs/` 2 层深度与 `TREE.md` 同步守卫 | 与 Spec（行为/DoD）及 `PROGRESS.md`（总览/概要）三层解耦，每完一小步实时刷新，结项走 Mode C-1 原文迁 `docs/archive/`（0 断链） |
 | 现行 ADR（`docs/adr/*.md`，不含 `README.md` 与已取代旧篇） | 单篇 `≤ 6,144` UTF-8 字节；强制 `docs/adr/README.md` 与磁盘 ADR 双向同步，且 `Superseded` 状态在 ADR 头部与索引表双向一致 | 倒逼每篇 ADR 聚焦「背景 / 决策 / 否决方案 / 后果与约束」，杜绝漏登索引与单边 `Superseded` 漂移 |
-| 冷归档区（`docs/archive/`、`docs/research/`、兼容旧仓 `docs/product-research/`/`docs/references/`、归档 `docs/specs/`、`Superseded` ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链与 `TREE.md` 同步** | 新项目统一调研至 `docs/research/`，历史文档物理扁平留存于 `docs/archive/`（深度 2，0 断链） |
+| 冷归档区（`docs/archive/`、`docs/research/`、兼容旧仓 `docs/product-research/`/`docs/references/`、归档 `docs/specs/`、`Superseded` ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链（校验相对目标文件存在，不含 `#heading` 锚点）与 `TREE.md` 同步** | 新项目统一调研至 `docs/research/`，历史文档物理扁平留存于 `docs/archive/`（深度 2，0 断链） |
 | 仓库卫生 | `docs/` 最大深度 `≤ 2` 且路径禁含空格；`docs/` 一级目录白名单（`PROGRESS.md`/`TREE.md`/`INTERFACE_CONTRACTS.md`/`CORE.md`/`ARCHITECTURE.md`/`IDEAS.md`）与受管子目录白名单；根目录文件白名单；`CLAUDE.md`/`GEMINI.md` 软链指向 `AGENTS.md`；禁跟踪 `*.sqlite*`/`*.db`/`*.sock`/`*.tmp`/`*.log`/非包管理 `*.lock`/`.DS_Store`/`.env` 及除示例模板外的 `.env.*` | 从源头机械拦截目录野生长与仓腐化 |
-| 运行期钩子（可选） | `install-agent-hooks.sh` 安装 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）`Stop` 钩子，调用 `--hook antigravity-stop\|claude-stop` | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 拦截，`WARN` 放行），消灭破窗效应 |
+| 运行期钩子（可选） | `install-agent-hooks.sh` 安装 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）`Stop` 钩子，调用 `--hook antigravity-stop\|claude-stop`（**fail-open**：缺 `python3`/缺脚本/防循环标志 `continuationActive` & `stop_hook_active`/异常中断/`SKIP_DOC_GUARDS=1` 均返回 `{}`） | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 拦截，`WARN` 放行）；两份配置文件随仓共享则提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude` |
 
 ### `.docguard.json` 常用覆盖键速查（放在仓库根目录并登记进 `docs/TREE.md`）
 
-> 凡以 `extra_` 开头的列表键（如 `extra_allowed_root_files`、`extra_banned_active_patterns`）会**追加合并**到默认值，无需抄写整张默认表；不带 `extra_` 则整体覆盖。
+> 凡以 `extra_` 开头的列表键（如 `extra_allowed_root_files`、`extra_tree_indexed_dirs`、`extra_banned_active_patterns`）会**追加合并**到默认值，无需抄写整张默认表；不带 `extra_` 则整体覆盖。未知键或类型不匹配会直接报错（以 `$` 或 `_` 开头的注释键自动忽略）；全量默认键见 `scripts/check-docs-and-layout.py` 中的 `DEFAULT_CONFIG`。
 
 | 键名 | 类型 | 典型用途 |
 | :--- | :--- | :--- |
-| `require_harness_symlinks` | `bool` | Windows 或单 Harness 仓设为 `false`（仍会校验 `AGENTS.md` 存在） |
-| `extra_allowed_root_files` / `allowed_root_dirs` | `string[]` | 放行额外根配置文件（如 `vitest.config.ts`）或锁定顶层目录白名单 |
-| `allowed_docs_root_files` / `allowed_docs_subdirs`（追加用 `extra_*`） | `string[]` | 限制 `docs/` 第一层文件与受管子目录白名单（非 `extra_` 键设 `[]` 可显式关闭） |
-| `agents_max_lines` / `agents_max_bytes` | `int` | 调整 `AGENTS.md` 预算（默认 `150` 行 / `12288` B，设 `0` 关闭） |
-| `core_max_lines` / `core_max_bytes` | `int` | 调整 `docs/CORE.md` 预算（默认 `100` 行 / `6144` B，设 `0` 关闭） |
-| `max_active_specs` | `int` | 调整 `docs/specs/` 活跃 Spec 软警告阈值（默认 `4`，设 `0` 关闭） |
-| `progress_max_handoff_rows` / `progress_banned_placeholders` / `progress_verify_handoff_shas` | `int` / `string[]` / `bool` | 调整 `PROGRESS.md` 交接日志条数上限（默认 `8`，`0` 关闭）、禁用占位符（默认含 `见提交`/`TBD`/`TODO(sha)`/`<sha>`/`待提交`/`待补提交`/`待填提交`，设 `[]` 关闭）与交接表及 `git show <sha>:` 提交 SHA 真实性校验 |
+| `require_harness_symlinks` / `harness_symlinks` | `bool` / `string[]` | Windows 或单 Harness 仓设为 `false`（或自定义软链清单，默认 `["CLAUDE.md", "GEMINI.md"]`） |
+| `extra_allowed_root_files` / `allowed_root_dirs` | `string[]` | 放行额外根配置文件（如 `vitest.config.ts`）或锁定顶层目录白名单（同步拦截未跟踪野目录） |
+| `tree_indexed_dirs`（追加用 `extra_tree_indexed_dirs`） | `string[]` | 需在 `TREE.md` 逐文件双向索引的顶层受管目录（默认 `["scripts"]`，如 SwiftPM 仓可追加 `["Resources"]`） |
+| `docs_max_depth` / `allowed_docs_root_files` / `allowed_docs_subdirs`（追加用 `extra_*`） | `int` / `string[]` | 限制 `docs/` 最大深度（默认 `2`）、第一层受管文件与子目录白名单（非 `extra_` 键设 `[]` 可显式关闭） |
+| `agents_max_lines` / `agents_max_bytes` / `agents_warn_ratio` | `int` / `float` | 调整 `AGENTS.md` 预算与软警告比例（默认 `150` 行 / `12288` B / `0.8`，设 `0` 关闭） |
+| `core_max_lines` / `core_max_bytes` / `core_warn_ratio` | `int` / `float` | 调整 `docs/CORE.md` 预算与软警告比例（默认 `100` 行 / `6144` B / `0.8`，设 `0` 关闭） |
+| `progress_max_lines` / `progress_max_bytes` / `progress_max_line_bytes` / `progress_warn_ratio` | `int` / `float` | 调整 `docs/PROGRESS.md` 体积、单行上限与软警告比例（默认 `300` 行 / `16384` B / `600` B / `0.8`） |
+| `progress_max_handoff_rows` / `progress_banned_placeholders` / `progress_verify_handoff_shas` | `int` / `string[]` / `bool` | 调整交接日志条数上限（默认 `8`）、禁用占位符（设 `[]` 关闭）与里程碑/交接表及 `git show <sha>:` 提交 SHA 真实性校验 |
+| `contracts_max_line_bytes` / `contracts_banned_headings` / `contracts_banned_fenced_patterns` | `int` / `string[]` | 调整 `INTERFACE_CONTRACTS.md` 单行上限（默认 `600` B）、禁止台账标题与围栏抄码正则 |
+| `max_active_specs` / `active_adr_max_bytes` | `int` | 调整 `docs/specs/` 活跃 Spec 软警告阈值（默认 `4`）与现行 ADR 单篇字节上限（默认 `6144` B） |
 | `check_adr_index_sync` / `check_archive_placement` / `check_migratable_relative_links` / `check_tree_status_sync` | `bool` | 开关 ADR 索引与 `Superseded` 双向同步、归档文件滞留检查、可迁移文档裸链接检查、TREE 状态列同步 |
 | `ideas_allowed_statuses` | `string[]` | 调整 `docs/IDEAS.md` 允许的状态枚举（设 `[]` 关闭） |
 | `readme_max_lines` / `readme_max_bytes` / `readme_banned_link_prefixes` | `int` / `string[]` | 可选为 `README.md` 启用行数/字节上限（默认均为 `0` 即不限）或调整禁止直链的冷归档目录前缀（设 `[]` 关闭） |
 | `source_roots` / `two_level_source_roots` | `string[]` | 配置需登记进 `TREE.md` 的源码根与二级子系统目录（默认仅 `["Sources"]` 检二级） |
-| `extra_ignored_dir_names` | `string[]` | 额外跳过目录（如 `.cache`、`vendor`） |
+| `extra_ignored_dir_names` / `extra_forbidden_lock_exceptions` | `string[]` | 额外跳过扫描目录（如 `.cache`、`vendor`）或放行合法包管理 `.lock` 文件 |
 | `extra_archive_prefixes` / `extra_archive_paths` | `string[]` | 扩充免体积限制的冷归档目录或单文件（不带 `extra_` 则整体覆盖默认归档前缀） |
 | `extra_banned_active_patterns` | `({pattern, reason}\|string)[]` | 封杀某条已证实错误/过时的历史说法回流到活跃文档 |
 
