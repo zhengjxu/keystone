@@ -18,7 +18,7 @@ import (
 // runBuild 运行一次 build，返回退出码与全部输出。
 func runBuild(repo, out string) (int, string) {
 	var said strings.Builder
-	code := run(context.Background(), []string{"build", "--repo", repo, "--out", out}, &said, &said)
+	code := run(context.Background(), []string{"build", "--repo", repo, "--out", out}, nil, &said, &said)
 	return code, said.String()
 }
 
@@ -532,7 +532,7 @@ func TestFailedBuildKeepsTheOldSite(t *testing.T) {
 					at(t, "written", func() { t.Error("已取消，不该继续写完") })
 				}
 				var said strings.Builder
-				if code := run(c, []string{"build", "--repo", box + "/repo", "--out", box + out}, &said, &said); code != exitFailure || !strings.Contains(said.String(), "已取消") {
+				if code := run(c, []string{"build", "--repo", box + "/repo", "--out", box + out}, nil, &said, &said); code != exitFailure || !strings.Contains(said.String(), "已取消") {
 					t.Errorf("退出码 %d；输出 %s", code, &said)
 				}
 				same(t, box, before)
@@ -544,7 +544,7 @@ func TestFailedBuildKeepsTheOldSite(t *testing.T) {
 		c, cancel := context.WithCancel(context.Background())
 		at(t, "swapped", cancel)
 		var said strings.Builder
-		if code := run(c, []string{"build", "--repo", box + "/repo", "--out", box + "/site"}, &said, &said); code != exitOK || leftovers(t, box) != nil {
+		if code := run(c, []string{"build", "--repo", box + "/repo", "--out", box + "/site"}, nil, &said, &said); code != exitOK || leftovers(t, box) != nil {
 			t.Errorf("退出码 %d，残留 %v；输出 %s", code, leftovers(t, box), &said)
 		}
 	})

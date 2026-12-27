@@ -2,9 +2,14 @@ package guard
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -81,7 +86,7 @@ func TestConfigErrors(t *testing.T) {
 		`{"banned_active_patterns":[3]}`:                                "应为字符串",
 		`{"extra_banned_active_patterns":[{"pattern":"x","reason":1}]}`: "reason 应为字符串",
 	} {
-		if _, err := load(t, text); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), configName) {
+		if _, err := load(t, text); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), configName) {
 			t.Errorf("%q: 得到 %v，应提到 %s", text, err, want)
 		}
 	}
@@ -113,12 +118,12 @@ func TestConfigFile(t *testing.T) {
 		}
 	}
 	put(t, dir+"/loop", "->loop/x")
-	for _, name := range []string{"missing/cfg.json", "loop/../cfg.json", "docs"} {
-		if _, err := Load(root, name); err == nil {
-			t.Errorf("%s: 应报错", name)
+	for _, name := range []string{"missing/cfg.json", "loop/../cfg.json", "docs", "ok.json/x", "../no.json"} {
+		if _, err := Load(root, name); !errors.Is(err, ErrConfig) {
+			t.Errorf("%s: 应为配置有误，得到 %v", name, err)
 		}
 	}
-	if _, err := Load(root, dir+"/no.json"); err == nil || !strings.Contains(err.Error(), "no.json") {
+	if _, err := Load(root, dir+"/no.json"); !errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "no.json") {
 		t.Errorf("指定的配置文件不存在应报错，得到 %v", err)
 	}
 	os.Remove(dir + "/" + configName)
@@ -126,16 +131,41 @@ func TestConfigFile(t *testing.T) {
 		t.Errorf("没有配置文件就用默认值: %v %v", cfg.docsDepth, err)
 	}
 	// 在那里却读不了，不能悄悄改用默认值
-	for _, target := range []string{"->no.json", "->docs", "->../out.md"} {
-		put(t, dir+"/"+configName, target)
-		if _, err := Load(root, ""); err == nil {
-			t.Errorf("%s: 应报错", target)
+	for _, target := range []string{"->no.json", "->docs", "->../out.md", "->{box}/out.md", "->" + configName, "->docs/TREE.md/x"} {
+		put(t, dir+"/"+configName, strings.Replace(target, "{box}", filepath.Dir(dir), 1))
+		if _, err := Load(root, ""); !errors.Is(err, ErrConfig) {
+			t.Errorf("%s: 应为配置有误，得到 %v", target, err)
 		}
 		os.Remove(dir + "/" + configName)
 	}
 }
 
 // 每组内的写法算同一个值，组与组之间都不同；与 Python 先解析再 json.dumps(sort_keys=True) 的结果一致。
+// 权限、磁盘之类的故障不是配置有误；路径写错、成环、越出仓库才是。
+func TestSystemFault(t *testing.T) {
+	for err, want := range map[error]bool{
+		nil: false, fs.ErrNotExist: false, errLoop: false, errors.New("path escapes from parent"): false,
+		syscall.ENOENT: false, syscall.ENOTDIR: false, syscall.ELOOP: false,
+		syscall.EACCES: true, syscall.EPERM: true, syscall.EIO: true, syscall.EMFILE: true, syscall.ENAMETOOLONG: true,
+	} {
+		wrapped := err
+		if err != nil {
+			wrapped = fmt.Errorf("外层: %w", &fs.PathError{Op: "open", Path: configName, Err: err})
+		}
+		if got := systemFault(wrapped); got != want {
+			t.Errorf("%v: 得到 %v", wrapped, got)
+		}
+	}
+	root, err := os.OpenRoot(repo(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := Load(root, strings.Repeat("x", 300)); err == nil || errors.Is(err, ErrConfig) || !strings.Contains(err.Error(), "无法读取配置文件") { // 名字太长，系统拒绝
+		t.Errorf("得到 %v", err)
+	}
+}
+
 func TestCanonical(t *testing.T) {
 	seen := map[string]string{}
 	for _, group := range [][]string{

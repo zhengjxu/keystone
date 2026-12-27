@@ -106,17 +106,31 @@ func brief(r Report) string {
 
 type files = map[string]string
 
+// ruleCase 是一个仓库与检查它应得的全部结果。
+type ruleCase struct {
+	name  string
+	files files
+	want  string
+}
+
 // 每条规则都有违规与合规两面；期望列出全部结果，多报、漏报、行号不对都算错。
 func TestRules(t *testing.T) {
+	for _, c := range slices.Concat(baseCases(), syncCases()) {
+		t.Run(c.name, func(t *testing.T) {
+			r := check(t, repo(t, c.files))
+			if got := brief(r); got != c.want {
+				t.Errorf("得到:\n%s\n应为:\n%s\n详情: %+v", got, c.want, r)
+			}
+		})
+	}
+}
+
+func baseCases() []ruleCase {
 	long := func(n int) string { return strings.Repeat("x", n) }
 	lines := func(n int) string { return strings.Repeat("x\n", n) }
 	fenced := func(l string) string { return "```\n" + l + "\n```\n" }
 	const adr, spec = "- **状态**：", "> **文档状态**："
-	for _, c := range []struct {
-		name  string
-		files files
-		want  string
-	}{
+	return []ruleCase{
 		{"合格的仓库", files{"docs/specs/README.md": "", "docs/adr/0001-a.md": "", "docs/tasks/m1.md": "", "docs/IDEAS.md": "", "scripts/a.sh": "", "cmd/tool/main.go": ""}, ""},
 
 		{"缺 AGENTS.md", files{"AGENTS.md": gone}, "harness AGENTS.md\ntree-stale AGENTS.md\ntree-stale CLAUDE.md\ntree-stale GEMINI.md"},
@@ -201,7 +215,7 @@ func TestRules(t *testing.T) {
 		{"行号按 Python 的分行", files{"docs/CORE.md": "a\fb\vc\u2028d\u0085e\x1cf\r\n[a](no)"}, "broken-link docs/CORE.md:7"},
 
 		{"禁用说法只管现行文档", files{"docs/CORE.md": "三端", "docs/tasks/a.md": "旧  说法", "docs/archive/b.md": "三端", "docs/adr/0001-a.md": adr + "Superseded by ADR-0002\n三端", "docs/specs/a.md": spec + "`[已合入 v1]`\n三端",
-			configName: `{"banned_active_patterns":["三端"],"extra_banned_active_patterns":[{"pattern":"旧\\s+说法","reason":"改名了"}]}`}, "banned-pattern docs/CORE.md\nbanned-pattern docs/tasks/a.md"},
+			configName: `{"banned_active_patterns":["三端"],"extra_banned_active_patterns":[{"pattern":"旧\\s+说法","reason":"改名了"}]}`}, "banned-pattern docs/CORE.md\nbanned-pattern docs/tasks/a.md\nmerged-spec docs/specs/a.md"},
 
 		{"两种写法的禁用说法各报一次", files{"docs/CORE.md": "三端", configName: `{"banned_active_patterns":["三端"],"extra_banned_active_patterns":["三端",{"pattern":"三端"}]}`}, "banned-pattern docs/CORE.md\nbanned-pattern docs/CORE.md"},
 
@@ -217,7 +231,7 @@ func TestRules(t *testing.T) {
 		{"篇幅 0 即不限", files{"AGENTS.md": lines(9999), configName: `{"agents_max_lines":0,"agents_max_bytes":0}`}, ""},
 
 		{"README 不越过 TREE.md", files{"docs/research/a.md": "", "docs/archive/b.md": "", "README.md": "[a](docs/TREE.md)\n[b](./docs/research/a.md) [c](docs/archive/%62.md#x)\n`[d](docs/archive/b.md)` [e](docs/archive/)"}, "readme-link README.md:2\nreadme-link README.md:2"},
-		{"README 禁链看实际位置", files{"docs/research/a.md": "", "docs/archive/b.md": "", "old": "->docs/archive", "README.md": "[a](docs/tasks/../research/a.md)\n[b]({box}/repo/docs/research/a.md)\n[c](old/b.md)\n[d](../out.md)\n[e](docs/research/no.md)", configName: `{"extra_allowed_root_files":["old"],"readme_banned_link_prefixes":["docs/research","docs/archive",".."]}`},
+		{"README 禁链看实际位置", files{"docs/research/a.md": "", "docs/archive/b.md": "", "old": "->docs/archive", "README.md": "[a](docs/tasks/../research/a.md)\n[b]({box}/repo/docs/research/a.md)\n[c](old/b.md)\n[d](../out.md)\n[e](docs/research/no.md)", configName: `{"extra_allowed_root_files":["old"],"readme_banned_link_prefixes":["docs/research","docs/archive","..",""]}`},
 			"broken-link README.md:5\nreadme-link README.md:1\nreadme-link README.md:2\nreadme-link README.md:3\nreadme-link README.md:5"},
 		{"README 禁链不看网址、锚点与内嵌图片", files{"docs/archive/b.png": "", "README.md": "[a](https://docs/archive/x) [b](#docs/archive/x) [c](?docs/archive/x)\n[![d](docs/archive/b.png)](https://x)", configName: `{"readme_banned_link_prefixes":["docs/archive/","https:/docs/"]}`}, ""},
 		{"README 禁链可调", files{"docs/research/a.md": "", "README.md": "[b](docs/research/a.md)", configName: `{"readme_banned_link_prefixes":["docs/res"]}`}, ""},
@@ -236,20 +250,13 @@ func TestRules(t *testing.T) {
 		{"契约没有变更台账", files{"docs/INTERFACE_CONTRACTS.md": "# 契约\n## 2. 接口变更台账\n### CHANGELOG（旧）\nChangelog\n" + fenced("# Changelog")}, "contracts-heading docs/INTERFACE_CONTRACTS.md:2\ncontracts-heading docs/INTERFACE_CONTRACTS.md:3"},
 		{"契约禁用标题可调", files{"docs/INTERFACE_CONTRACTS.md": "## Changelog\n## 历史", configName: `{"contracts_banned_headings":["# 历史","#"]}`}, "contracts-heading docs/INTERFACE_CONTRACTS.md:2"},
 
-		{"ADR 太长", files{"docs/adr/0001-a.md": long(6145), "docs/adr/0002-b.md": long(6144), "docs/adr/0003-c.md": adr + "Superseded\n" + long(6145), "docs/adr/0004-d.md": adr + "Superseded中\n" + long(6145), "docs/adr/README.md": long(6145)},
+		{"ADR 太长", files{"docs/adr/0001-a.md": long(6145), "docs/adr/0002-b.md": long(6144), "docs/adr/0003-c.md": adr + "Superseded\n" + long(6145), "docs/adr/0004-d.md": adr + "Superseded中\n" + long(6145), "docs/adr/README.md": long(6145), configName: `{"check_adr_index_sync":false}`},
 			"adr-size docs/adr/0001-a.md\nadr-size docs/adr/0004-d.md"},
 		{"ADR 长度 0 即不限", files{"docs/adr/0001-a.md": long(6145), configName: `{"active_adr_max_bytes":0}`}, ""},
 
 		{"现行 Spec 太多", files{"docs/specs/a.md": "", "docs/specs/b.md": "", "docs/specs/c.md": spec + "[现行]", "docs/specs/d.md": "", "docs/specs/e.md": ""}, "警告 active-specs docs/specs"},
-		{"归档与索引不计入", files{"docs/specs/a.md": "", "docs/specs/b.md": "", "docs/specs/c.md": "", "docs/specs/d.md": "", "docs/specs/e.md": spec + "[已合入 v1 · 历史归档]", "docs/specs/README.md": ""}, ""},
+		{"归档与索引不计入", files{"docs/specs/a.md": "", "docs/specs/b.md": "", "docs/specs/c.md": "", "docs/specs/d.md": "", "docs/specs/e.md": spec + "[历史归档]", "docs/specs/README.md": ""}, ""},
 		{"现行 Spec 份数 0 即不限", files{"docs/specs/a.md": "", "docs/specs/b.md": "", "docs/specs/c.md": "", "docs/specs/d.md": "", "docs/specs/e.md": "", configName: `{"max_active_specs":0}`}, ""},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			r := check(t, repo(t, c.files))
-			if got := brief(r); got != c.want {
-				t.Errorf("得到:\n%s\n应为:\n%s\n详情: %+v", got, c.want, r)
-			}
-		})
 	}
 }
 
@@ -287,7 +294,7 @@ func TestSymlinkChains(t *testing.T) {
 		}
 	}
 	// 仓内的长链照常读取与进出
-	all := files{"other/A.md": "[a](no.md)", "other/sub/x": "", "docs/tasks/a.md": "", "src/a.go": "", "other/ln/b": "->../../../out.md", "docs/TREE.md": base + "`docs/tasks/a.md` `docs/tasks/dir/` `docs/tasks/dir/b` `src/` `src/out/`"}
+	all := files{"other/A.md": "[a](../no.md)", "other/sub/x": "", "docs/tasks/a.md": "", "src/a.go": "", "other/ln/b": "->../../../out.md", "docs/TREE.md": base + "`docs/tasks/a.md` `docs/tasks/dir/` `docs/tasks/dir/b` `src/` `src/out/`"}
 	for _, more := range []files{chain("AGENTS.md", 9, "A.md"), chain("docs/tasks/a.md", 9, "A.md"), chain("src/sub", 9, "sub"), chain("src/out", 9, "../../out"), chain("docs/tasks/dir", 9, "ln")} {
 		maps.Copy(all, more)
 	}
@@ -390,10 +397,16 @@ func TestCheckNeedsToFinish(t *testing.T) {
 // 报错要给出能照做的改法。
 func TestMessages(t *testing.T) {
 	dir := gitRepo(t, files{"CLAUDE.md": gone, "GEMINI.md": "x", ".env": "", "docs/tasks/a.md": "[a](no.md)", "docs/tasks/b.md": "->../../../out.md", "docs/CORE.md": "三端",
-		configName: `{"banned_active_patterns":[{"pattern":"三端","reason":"现在只有两端"}],"core_max_bytes":3}`})
+		"docs/adr/README.md": grid("| ADR | 状态 |", "| [2](0002-b.md) | Accepted |", "| [2](0002-b.md) | Accepted |"), "docs/adr/0001-a.md": "", "docs/adr/0002-b.md": "状态：Superseded", "docs/specs/a.md": "状态：已合入",
+		"docs/tasks/c.md": "状态：已归档\n[a](./a.md)", "docs/IDEAS.md": grid("| 编号 | 状态 |", "| IDEA-1 | 待定 |", "| IDEA-1 | go |"),
+		"docs/PROGRESS.md": "## 交接\n" + grid("| 提交 |", "| 1111111 |", "| TBD |"),
+		configName:         `{"banned_active_patterns":[{"pattern":"三端","reason":"现在只有两端"}],"core_max_bytes":3,"progress_max_handoff_rows":1}`})
 	want := map[string]string{
 		"CLAUDE.md": "ln -s AGENTS.md CLAUDE.md", "GEMINI.md": "并入 AGENTS.md", ".env": `git rm --cached ".env"`,
 		"docs/tasks/a.md": "no.md", "unreadable": "软链指向仓库外", "banned-pattern": "现在只有两端", "budget": "有 6 字节，上限 3",
+		"adr-unlisted": "[0001-a](0001-a.md)", "adr-duplicate": "docs/adr/0002-b.md 已登记在第 3 行", "adr-status": "docs/adr/0002-b.md 开头已写明被取代或归档，但这里写着“Accepted”",
+		"archived-task": "docs/archive/", "merged-spec": "docs/archive/", "sibling-link": "../tasks/a.md", "idea-duplicate": "第 3 行", "idea-status": "“待定”不在允许范围内，可用：inbox、assessing、go、parked、killed",
+		"placeholder": "“TBD”", "handoff-rows": "有 2 行，上限 1", "unknown-commit": "1111111",
 	}
 	for _, f := range check(t, dir).Errors {
 		for _, key := range []string{f.Path, f.Rule} {

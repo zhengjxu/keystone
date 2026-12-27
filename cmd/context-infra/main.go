@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"syscall"
 
 	"context-infra/internal/model"
@@ -38,17 +37,17 @@ const usage = `用法：context-infra <命令> [参数]
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return exitUsage
 	}
-	c := &command{FlagSet: flag.NewFlagSet(args[0], flag.ContinueOnError), ctx: ctx, stdout: stdout, stderr: stderr}
+	c := &command{FlagSet: flag.NewFlagSet(args[0], flag.ContinueOnError), ctx: ctx, stdin: stdin, stdout: stdout, stderr: stderr}
 	c.SetOutput(stderr)
 	c.Usage = func() { fmt.Fprint(stderr, usage) }
 	switch args[0] {
@@ -70,6 +69,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 type command struct {
 	*flag.FlagSet
 	ctx            context.Context
+	stdin          io.Reader
 	stdout, stderr io.Writer
 }
 
@@ -160,19 +160,6 @@ func openBrowser(url string) error {
 		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
 	}
 	return exec.Command(name, args...).Run()
-}
-
-func (c *command) check(args []string) int {
-	c.String("repo", ".", "目标仓库目录")
-	c.String("config", "", "守卫配置文件")
-	hook := c.String("hook", "", "以 Agent Stop Hook 协议输出")
-	if code, ok := c.parse(args); !ok {
-		return code
-	}
-	if !slices.Contains([]string{"", "antigravity-stop", "claude-stop"}, *hook) {
-		return c.fail(exitUsage, "--hook 只支持 antigravity-stop 或 claude-stop")
-	}
-	return c.notYet("M3")
 }
 
 func (c *command) init(args []string) int {

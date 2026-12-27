@@ -35,7 +35,7 @@ func (c *checker) checkHarness() {
 // checkLayout 检查文件放对了地方，且没有把密钥与运行产物提交入库。
 func (c *checker) checkLayout(ctx context.Context) {
 	cfg := c.cfg
-	paths := c.git(ctx, listTracked, "")
+	paths, _ := c.git(ctx, listTracked, "")
 	tracked := map[string]bool{}
 	for _, name := range paths {
 		tracked[name] = true
@@ -54,7 +54,7 @@ func (c *checker) checkLayout(ctx context.Context) {
 		}
 	}
 	if len(extra) > 0 {
-		ignored := c.git(ctx, listIgnored, strings.Join(extra, "/\x00")+"/\x00")
+		ignored, _ := c.git(ctx, listIgnored, strings.Join(extra, "/\x00")+"/\x00")
 		for _, name := range extra {
 			if !slices.Contains(ignored, name+"/") {
 				c.fail("root-dir", name, 0, badDir, name)

@@ -3,6 +3,7 @@ package guard
 import (
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -181,6 +182,19 @@ type row struct {
 	cells []string
 }
 
+// column 返回表头含有 zh 或 en 的首列，en 不分大小写；没有时为 -1。
+func (t table) column(zh, en string) int {
+	return slices.IndexFunc(t.header, func(h string) bool { return strings.Contains(h, zh) || strings.Contains(lower(h), en) })
+}
+
+// cell 返回第 i 列；没有这一列时为空。
+func (r row) cell(i int) string {
+	if i < 0 || i >= len(r.cells) {
+		return ""
+	}
+	return r.cells[i]
+}
+
 var delimiterRe = regexp.MustCompile(`^:?-+:?$`)
 
 func isDelimiter(cells []string) bool {
@@ -224,19 +238,28 @@ var (
 )
 
 type link struct {
-	line   int
+	line   int // 只在 links 方法的结果里有
 	target string
 	nested bool // 写在另一个链接的文字里，如带链接的图片
 }
 
-// links 返回文档里的行内链接，不看代码。
+// links 返回一段文字里的行内链接，不看代码。
+func links(text string) (out []link) {
+	for _, m := range linkRe.FindAllStringSubmatch(inlineCodeRe.ReplaceAllString(text, ""), -1) {
+		out = append(out, link{target: m[2] + m[3]})
+		for _, inner := range linkRe.FindAllStringSubmatch(m[1], -1) {
+			out = append(out, link{target: inner[2] + inner[3], nested: true})
+		}
+	}
+	return out
+}
+
+// links 返回文档里的行内链接。
 func (d *doc) links() (out []link) {
 	for i, l := range d.clean {
-		for _, m := range linkRe.FindAllStringSubmatch(inlineCodeRe.ReplaceAllString(l.text, ""), -1) {
-			out = append(out, link{i + 1, m[2] + m[3], false})
-			for _, inner := range linkRe.FindAllStringSubmatch(m[1], -1) {
-				out = append(out, link{i + 1, inner[2] + inner[3], true})
-			}
+		for _, found := range links(l.text) {
+			found.line = i + 1
+			out = append(out, found)
 		}
 	}
 	return out

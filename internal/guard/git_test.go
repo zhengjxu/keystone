@@ -233,7 +233,7 @@ func TestStagedIndexIsUsed(t *testing.T) {
 
 // 调用者打开了 git 的跟踪日志与文件监视，检查也不能因此写进仓库。
 func TestGitSideEffectsAreOff(t *testing.T) {
-	dir := gitRepo(t, files{"src/a.log": "", "tmp/x": "", configName: `{"allowed_root_dirs":["docs","src"]}`}) // 两种查询都会用到
+	dir := gitRepo(t, files{"src/a.log": "", "tmp/x": "", "docs/PROGRESS.md": "git show 1111111:a", configName: `{"allowed_root_dirs":["docs","src"]}`}) // 四种查询都会用到
 	box := filepath.Dir(dir)
 	runGit(t, dir, "config", "core.fsmonitor", "true")
 	put(t, box+"/gitconfig", "[trace2]\n\tperfTarget = "+dir+"/.git/perf.log\n")
@@ -242,7 +242,7 @@ func TestGitSideEffectsAreOff(t *testing.T) {
 	t.Setenv("GIT_TRACE_SETUP", dir+"/setup.log")
 	t.Setenv("GIT_TRACE2_EVENT", dir+"/.git")
 	before := snapshot(t, box)
-	if got := brief(check(t, dir)); got != "root-dir tmp\ntracked-artifact src/a.log" {
+	if got := brief(check(t, dir)); got != "root-dir tmp\ntracked-artifact src/a.log\nunknown-commit docs/PROGRESS.md:1" {
 		t.Errorf("得到:\n%s", got)
 	}
 	if after := snapshot(t, box); !maps.Equal(before, after) {
@@ -268,7 +268,7 @@ func TestGitCall(t *testing.T) {
 	if _, err := os.Stat(bin + "/git.ran"); err == nil {
 		t.Error("没有登记的查询不该启动 git")
 	}
-	for query, args := range map[gitQuery]string{listTracked: "ls-files|-z", listIgnored: "check-ignore|-z|--stdin"} {
+	for query, args := range map[gitQuery]string{listTracked: "ls-files|-z", listIgnored: "check-ignore|-z|--stdin", isShallow: "rev-parse|--is-shallow-repository", findObjects: "cat-file|--batch-check"} {
 		got, err := git(t.Context(), "/some/repo", query, "输入\n")
 		if want := "-C|/some/repo|-c|core.fsmonitor=false|" + args + "|输入|1|0|/some|" + bin + "/git|"; err != nil || got != want {
 			t.Errorf("得到 %q %v，应为 %q", got, err, want)

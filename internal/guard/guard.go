@@ -1,4 +1,4 @@
-// Package guard 只读检查仓库是否守住文档契约：目录布局、TREE.md 双向同步、断链与篇幅预算。
+// Package guard 只读检查仓库是否守住文档契约：目录布局、TREE.md 双向同步、断链、篇幅预算，以及各处状态是否一致。
 // 规则与 scripts/check-docs-and-layout.py（0ca0b64d 版）逐条对应，有意的差异见 docs/specs/v0.1-m3-check-init-spec.md §4。
 package guard
 
@@ -41,6 +41,11 @@ func Check(ctx context.Context, root *os.Root, cfg Config) (Report, error) {
 	c.checkLayout(ctx)
 	c.checkTree()
 	c.checkDocs()
+	c.checkADRs()
+	c.checkProgress(ctx)
+	c.checkLifecycle()
+	c.checkIdeas()
+	c.checkTreeStatus()
 	if err := ctx.Err(); err != nil {
 		return Report{}, err
 	}

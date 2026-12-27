@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 )
 
@@ -170,7 +171,16 @@ func (c *Config) fields() map[string]any {
 	}
 }
 
-// Load 读取守卫配置：config 为空时用仓库根目录的 .docguard.json，没有则全部取默认值。返回的错误都是配置错误。
+// ErrConfig 表示配置本身有误，要改了才能检查；Load 的其他错误是权限、磁盘之类的系统故障。
+var ErrConfig = errors.New("配置文件有误")
+
+// systemFault 判断 err 是否为读取时的系统故障。路径写错、成环或越出仓库的不算，那是配置有误。
+func systemFault(err error) bool {
+	var errno syscall.Errno
+	return errors.As(err, &errno) && !errors.Is(err, fs.ErrNotExist) && errno != syscall.ENOTDIR && errno != syscall.ELOOP
+}
+
+// Load 读取守卫配置：config 为空时用仓库根目录的 .docguard.json，没有则全部取默认值。配置有误时返回 ErrConfig。
 func Load(root *os.Root, config string) (Config, error) {
 	cfg, source := defaults(), config
 	var data []byte
@@ -193,8 +203,10 @@ func Load(root *os.Root, config string) (Config, error) {
 	if err == nil {
 		err = cfg.apply(data)
 	}
-	if err != nil {
-		return Config{}, fmt.Errorf("配置文件 %s 有误: %w", source, err)
+	if systemFault(err) {
+		return Config{}, fmt.Errorf("无法读取配置文件 %s: %w", source, err)
+	} else if err != nil {
+		return Config{}, fmt.Errorf("%w: %s: %w", ErrConfig, source, err)
 	}
 	return cfg, nil
 }

@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -56,11 +57,22 @@ func adrSuperseded(raw string) bool {
 
 // specArchived 判断 Spec 状态是否为已归档。有方括号标签时只看标签，不理会后面的说明。
 func specArchived(raw string) bool {
+	return settled(specArchivedRe, raw) || has(specExplicitRe, badge(bareStatus(raw)))
+}
+
+// settled 判断状态是否符合 done 而不是现行：有方括号标签时标签里不能又说现行，没有时看谁写在前面。
+func settled(done *regexp.Regexp, raw string) bool {
 	s := bareStatus(raw)
 	if b := badge(s); b != "" {
-		return has(specArchivedRe, b) && (!has(specActiveRe, b) || has(specExplicitRe, b))
+		return has(done, b) && !has(specActiveRe, b)
 	}
-	return leads(specArchivedRe, specActiveRe, strings.ReplaceAll(s, "`", ""))
+	return leads(done, specActiveRe, strings.ReplaceAll(s, "`", ""))
+}
+
+// specDelta 判断 Spec 是否为增量，同样以标签为准。
+func specDelta(raw string) bool {
+	s := bareStatus(raw)
+	return has(specDeltaRe, cmp.Or(badge(s), strings.ReplaceAll(s, "`", "")))
 }
 
 // leads 判断 s 里有 a，且它出现在 b 之前。

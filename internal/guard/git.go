@@ -19,11 +19,15 @@ type gitQuery int
 const (
 	listTracked gitQuery = iota + 1
 	listIgnored          // 从输入的路径里挑出被忽略的
+	isShallow            // 是不是浅克隆
+	findObjects          // 逐行查出输入的对象是什么，没有的写着 missing
 )
 
 var gitArgs = map[gitQuery][]string{
 	listTracked: {"ls-files", "-z"},
 	listIgnored: {"check-ignore", "-z", "--stdin"},
+	isShallow:   {"rev-parse", "--is-shallow-repository"},
+	findObjects: {"cat-file", "--batch-check"},
 }
 
 // git 是本包唯一启动子进程的地方，只发出 gitArgs 里登记的查询。
@@ -124,22 +128,30 @@ func gitDir(entry string) string {
 	return target
 }
 
-// git 发出查询并返回结果里的各个路径。不是 git 仓库时为空；是却查不了时提醒一次，结果当作空。
-func (c *checker) git(ctx context.Context, query gitQuery, input string) []string {
+// git 发出查询并返回结果里的各项。不是 git 仓库，或者查不了时 ok 为 false；后一种会提醒一次。
+func (c *checker) git(ctx context.Context, query gitQuery, input string) (items []string, ok bool) {
 	if _, err := c.root.Lstat(".git"); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, false
 	}
 	var out string
 	_, err := c.stat(".git") // 软链通到仓外、成环或失效时不启动 git，它会照样跟过去读
 	if err == nil {
 		out, err = git(ctx, c.dir, query, input)
 	}
-	if err != nil && !c.noGit {
-		c.noGit = true
-		c.warn("git-unavailable", ".git", "git 不可用，无法得知哪些文件已入库、哪些目录被忽略，结果可能不准: %v", err)
-	}
 	if err != nil {
-		return nil
+		c.gitFailed(err)
+		return nil, false
 	}
-	return strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
+	if slices.Contains(gitArgs[query], "-z") { // 文件名里可以有换行
+		return strings.FieldsFunc(out, func(r rune) bool { return r == 0 }), true
+	}
+	return splitLines(out), true // Windows 上以 \r\n 换行
+}
+
+// gitFailed 提醒 git 查不了，只提醒一次。
+func (c *checker) gitFailed(err error) {
+	if !c.noGit {
+		c.noGit = true
+		c.warn("git-unavailable", ".git", "git 查询失败，已入库的文件、被忽略的目录或看板里的提交没有全部核对，结果可能不准: %v", err)
+	}
 }

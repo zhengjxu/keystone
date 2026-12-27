@@ -55,19 +55,20 @@ func TestExitCodes(t *testing.T) {
 		{"dev --repo " + repo + " --addr " + busy.Addr().String(), 1, "无法监听"},
 		{"build", 2, "--out"}, {"build --out x y", 2, "多余的参数"}, {"build --repo " + repo + "/missing --out x", 1, "无法打开仓库目录"},
 		{"build --repo " + repo + " --out " + repo + "/site", 1, "它在源仓库里"}, {"build --repo " + repo + " --out=", 2, "--out"},
-		{"check", 1, "M3"}, {"check --hook claude-stop", 1, "M3"}, {"check --hook other", 2, "--hook"},
+		{"check --repo " + repo, 1, "FAIL"}, {"check --repo " + repo + "/missing", 1, "无法打开仓库目录"}, {"check --repo " + repo + " --config " + file, 2, "配置文件"},
+		{"check --repo " + repo + " --hook claude-stop", 0, `"block"`}, {"check --hook other", 2, "只支持"}, {"check --hook=", 2, "只支持"}, {"check x", 2, "多余的参数"},
 		{"init --name x --version v0.1 --force", 1, "M3"}, {"init --bad", 2, "bad"},
 	} {
 		var stdout, stderr strings.Builder
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second) // 误启动服务时也能结束
-		code := run(ctx, strings.Fields(c.args), &stdout, &stderr)
+		code := run(ctx, strings.Fields(c.args), strings.NewReader(""), &stdout, &stderr)
 		cancel()
 		if code != c.code || !strings.Contains(stdout.String()+stderr.String(), c.say) {
 			t.Errorf("%q: 退出码 %d，应为 %d；输出 %s%s", c.args, code, c.code, &stdout, &stderr)
 		}
 	}
 	if entries, _ := os.ReadDir(repo); len(entries) != 1 {
-		t.Errorf("未实现的命令不得写文件: %v", entries)
+		t.Errorf("这些命令都不得写文件: %v", entries)
 	}
 }
 
@@ -84,7 +85,7 @@ type devRun struct {
 func startDev(t *testing.T, args ...string) (*devRun, error) {
 	t.Helper()
 	d, err := launch(5*time.Second, func(ctx context.Context, stdout, stderr io.Writer) int {
-		return run(ctx, append([]string{"dev"}, args...), stdout, stderr)
+		return run(ctx, append([]string{"dev"}, args...), nil, stdout, stderr)
 	})
 	if err == nil {
 		t.Cleanup(d.cancel)

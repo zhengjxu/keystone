@@ -160,7 +160,7 @@ func (c *checker) checkDocs() {
 			c.checkBudget(d, c.cfg.agents, "只留契约指引与无法自动检查的判断，能写成测试或脚本的规则移过去")
 		case name == "docs/CORE.md":
 			c.checkBudget(d, c.cfg.core, "只写使命、原则与非目标；架构移到 docs/ARCHITECTURE.md，细节移到 docs/specs/")
-		case name == "docs/PROGRESS.md":
+		case name == progressDoc:
 			c.checkBudget(d, c.cfg.progress, "把已完成的里程碑原文移到 docs/archive/，在总览表折成一行")
 			c.checkLineBytes(d, c.cfg.progressLineBytes, "请拆成多行，或把明细移到 docs/tasks/、docs/archive/")
 		case name == "docs/INTERFACE_CONTRACTS.md":
@@ -204,6 +204,20 @@ func (c *checker) resolve(d *doc, target string) (string, error) {
 	return realPath("", "/", target, map[string]string{})
 }
 
+// target 返回文档 d 里的链接 l 指向的仓内路径，已跟随软链，不要求它存在；外链、页内锚点与仓外的为空。
+func (c *checker) target(d *doc, l link) string {
+	p := l.path()
+	if l.external() || p == "" {
+		return ""
+	}
+	real, _ := c.resolve(d, p) // 软链成环时为空
+	name, inside := strings.CutPrefix(filepath.ToSlash(real), filepath.ToSlash(c.dir)+"/")
+	if !inside {
+		return ""
+	}
+	return name
+}
+
 func (c *checker) checkBanned(d *doc) {
 	for _, b := range c.cfg.banned {
 		if b.re.MatchString(d.text) {
@@ -245,13 +259,8 @@ func (c *checker) checkLineBytes(d *doc, limit int, advice string) {
 
 func (c *checker) checkReadmeLinks(d *doc) {
 	for _, l := range d.links() {
-		p := l.path()
-		if l.nested || l.external() || p == "" {
-			continue
-		}
-		real, err := c.resolve(d, p)
-		target, inside := strings.CutPrefix(filepath.ToSlash(real), filepath.ToSlash(c.dir)+"/")
-		if err == nil && inside && slices.ContainsFunc(c.cfg.readmeBanned, func(p string) bool { return strings.HasPrefix(target, asDir(p)) }) {
+		target := c.target(d, l)
+		if !l.nested && slices.ContainsFunc(c.cfg.readmeBanned, func(p string) bool { return strings.HasPrefix(target, asDir(p)) }) {
 			c.fail("readme-link", d.path, l.line, "README 不直接链接 %s；请登记到 docs/TREE.md，README 只链接 docs/TREE.md", target)
 		}
 	}

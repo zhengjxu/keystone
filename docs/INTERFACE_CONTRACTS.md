@@ -8,12 +8,12 @@
 
 | 契约域 | 规划源码路径 | 接口边界与机械守卫 |
 | :--- | :--- | :--- |
-| CLI 命令与退出码 | `cmd/context-infra`（M1+M2 已落盘，M3 接入 `check`/`init`） | 路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫与 `go/types` 写盘/子进程守卫（仅 `build.go`/`build_rename.go`/`scaffold/write.go` 可写盘，仅 `main.go`/`guard/git.go` 可启子进程，全仓禁 `Root.Remove`） |
+| CLI 命令与退出码 | `cmd/context-infra`（`dev`/`build`/`check` 已落盘，M3-C 接入 `init`） | 路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫与 `go/types` 写盘/子进程守卫（仅 `build.go`/`build_rename.go`/`scaffold/write.go` 可写盘，仅 `main.go`/`guard/git.go` 可启子进程，全仓禁 `Root.Remove`） |
 | 仓库扫描与语义模型 | `internal/model`（已落盘） | `Scan(*os.Root, name) -> Site`：只读扫描与共享 Goldmark AST 行内/引用解析，严禁 renderer、`html/template`、`net/http` |
 | 渲染与静态产物生成 | `internal/render`（M1+M2 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产隔离副本与 `_ci/search-index.js`） |
 | 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + 同源 `data-version` 注入 + SSE |
 | 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
-| 机械守卫引擎 | `internal/guard`（M3-A 已落盘，M3-B 进行中） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 `0ca0b64d` 版 `.docguard.json` |
+| 机械守卫引擎 | `internal/guard`（M3-A+B 已落盘） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 `0ca0b64d` 版 `.docguard.json` |
 | 仓库冷启动骨架 | `internal/scaffold`（M3 启动） | `Init(root, Options) -> Result`：仅标准库+`embed`、禁 `net*`，内嵌 12-27 基线精简骨架（不拷 Python 脚本），写盘收口 `write.go` |
 | 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M3 验收后再拍板启动 |
 
