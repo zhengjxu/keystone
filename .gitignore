@@ -1,0 +1,31 @@
+# Go build artifacts
+/bin/
+/dist/
+/context-infra
+*.exe
+*.out
+coverage.txt
+
+# Local companion site build outputs
+/.context-infra/
+/site-dist/
+
+# OS & editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.tmp
+*.log
+
+# Local DB / runtime / secrets
+*.sqlite*
+*.db
+*.sock
+.env
+.env.*
+!.env.example
+
+# Optional local agent hook configs
+.claude/settings.local.json
+.antigravity/
