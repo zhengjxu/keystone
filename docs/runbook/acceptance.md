@@ -10,10 +10,14 @@
 # 1) 文档结构、TREE.md 双向同步、0 断链与预算守卫（< 1s）
 python3 scripts/check-docs-and-layout.py
 
-# 2) M1 建置 go.mod 后的 Go 编译与全量单测（含竞态检查）
-go vet ./... && go test -race ./...
+# 2) M1 建置 go.mod 后的 Go 编译与全量单测（含竞态检查；search_test.go 仅测试期调用本机 node，产物零依赖）
+GOTOOLCHAIN=local go vet ./... && GOTOOLCHAIN=local go test -race -count=1 ./...
 
-# 3) M3 完成后的原生守卫自检
+# 3) M2 零 CGO 去符号表单二进制构建与离线静态导出
+CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -ldflags="-s -w" -o /tmp/context-infra ./cmd/context-infra
+/tmp/context-infra build --repo . --out /tmp/ctx-infra-out
+
+# 4) M3 完成后的原生守卫自检
 go run ./cmd/context-infra check --repo .
 ```
 
@@ -40,7 +44,8 @@ SKIP_DOC_GUARDS=1 git commit -m "wip: ..."
 
 1. **本仓自举验收**：在 `/Users/bytedance/Desktop/Repos/28.context_infra` 运行 `context-infra dev`，确认驾驶舱首页、全部实际存在的栏目、Mermaid、亮暗主题、本地搜索与热更新全部正常；
 2. **外部主力仓零改造只读验收**：对 `/Users/bytedance/Desktop/Repos/25.agent_bridge` 运行 `context-infra dev --repo /Users/bytedance/Desktop/Repos/25.agent_bridge`，并在验收前后执行 `git -C /Users/bytedance/Desktop/Repos/25.agent_bridge status` 与文件哈希比对确认**零文件被修改或新增**；
-3. **离线静态产物验收**：运行 `context-infra build --repo /Users/bytedance/Desktop/Repos/25.agent_bridge --out /tmp/ctx-infra-smoke`（`--out` 必填），核查目录含 `.context-infra-site` 标记、0 外网资源标签，并在根路径 HTTP、子路径 HTTP 与 `file://` 双击打开三种方式下验证 0 断链、搜索与 Mermaid 均可用。
+3. **离线静态产物验收**：运行 `context-infra build --repo /Users/bytedance/Desktop/Repos/25.agent_bridge --out /tmp/ctx-infra-smoke`（`--out` 必填，支持 `darwin/{amd64,arm64}` 与 `linux/{amd64,arm64}`，其他平台 Fail-Closed 报错退出 `1`），核查目录含精确小写 `.context-infra-site` 标记、`_ci/search-index.js`、0 外网资源标签，并在根路径 HTTP、子路径 HTTP 与 `file://` 双击打开三种方式下验证 0 断链、搜索与 Mermaid 均可用。
+4. **跨平台真机待办**：当前 Linux `renameat2`/`unlinkat` 分支在 macOS 上仅完成 `GOOS=linux GOARCH={amd64,arm64} go vet ./...`；发布 Linux 产物前，须在真实 Linux 环境（建议同时覆盖含 `CAP_DAC_OVERRIDE` 的 root 容器）跑一次 `go test -race -count=1 ./cmd/...`。
 
 ---
 

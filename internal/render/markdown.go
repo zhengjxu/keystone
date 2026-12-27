@@ -32,15 +32,18 @@ type article struct {
 	page     string     // 输出页路径
 	excerpt  bool       // 只摘录了源文档的片段：#锚点 指向源文档页，而不是本页
 	outline  []heading
-	steps    int  // 顶层列表的条目数
-	diagrams bool // 含有图表
+	parts    []*part             // 检索用的各段正文
+	anchors  map[ast.Node]string // 大纲中各标题的锚点
+	shown    map[ast.Node]string // 没有说明文字的图片在页面上显示的内容
+	steps    int                 // 顶层列表的条目数
+	diagrams bool                // 含有图表
 	slugs    map[string]int
 	anchor   string // 当前标题的锚点
 	longCols []bool // 当前表格各列是否为长列
 }
 
 func (b *builder) article(doc *model.Doc, page string) *article {
-	return &article{builder: b, doc: doc, page: page, slugs: map[string]int{}}
+	return &article{builder: b, doc: doc, page: page, slugs: map[string]int{}, parts: []*part{{}}, anchors: map[ast.Node]string{}, shown: map[ast.Node]string{}}
 }
 
 func (a *article) render(md string) template.HTML { return a.renderNode(a.doc.Parse(md), []byte(md)) }
@@ -63,6 +66,7 @@ func (a *article) renderNode(doc ast.Node, source []byte) template.HTML {
 	if err := r.Render(&out, source, doc); err != nil {
 		panic(err) // 只写内存缓冲，节点渲染函数也不返回错误
 	}
+	a.collect(doc, source)
 	return template.HTML(out.String())
 }
 
@@ -106,6 +110,7 @@ func (a *article) heading(w util.BufWriter, source []byte, node ast.Node, enteri
 	}
 	if n.Level == 2 || n.Level == 3 {
 		a.outline = append(a.outline, heading{n.Level, a.anchor, title})
+		a.anchors[n] = a.anchor
 	}
 	fmt.Fprintf(w, `<h%d id="%s">`, n.Level, esc(a.anchor))
 	return ast.WalkContinue, nil

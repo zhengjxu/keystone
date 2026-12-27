@@ -1,6 +1,6 @@
 # TREE — 全仓索引地图、渐进披露入口与模块边界契约
 
-> **当前现行最新版本**：**`v0.1`**（`main` 分支 · M0 已封板，M1 启动）  
+> **当前现行最新版本**：**`v0.1`**（`main` 分支 · M0–M2 已完成，待用户伴生站终验与 M3 门控拍板）  
 > **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——无论任何任务场景，新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引；**`README.md` 不得重复维护逐文件清单**。  
 > **渐进式披露索引规范**：本文件即仓库版 `llms.txt`——从热到冷分区排布，**每条摘要写清“何时该读 / 核心职责或结论”**，让 Agent 扫表即定位、按需加载全文。
 
@@ -61,11 +61,11 @@
 | `scripts/install-git-hooks.sh` | 可选本机 Git `pre-commit` 钩子安装器 |
 | `scripts/install-agent-hooks.sh` | 可选工作区 Agent `Stop` 钩子安装器（覆盖非提交回合，支持 Antigravity / Claude Code） |
 | `cmd/` | 可执行命令根目录（含主 CLI 入口 `cmd/context-infra/`） |
-| `cmd/context-infra/` | `context-infra` 主 CLI 入口、退出码路由、端到端与包依赖 DAG 边界守卫测试 |
-| `internal/` | 私有核心包根目录（扫描、渲染、预览服务及后续内嵌资产与守卫） |
-| `internal/assets/` | `go:embed` 静态前端资产包（仅导出 `var FS embed.FS`：亮暗 CSS、交互 JS、gzipped `mermaid@11.17.2` 与 MIT LICENSE，零外网） |
-| `internal/model/` | 只读仓库扫描器（Go 1.24 `os.Root`）、共享 Goldmark AST 解析器、9 栏目/状态/驾驶舱与里程碑模型（严禁 HTML/renderer/`net/http`） |
-| `internal/render/` | Goldmark HTML 渲染、GitHub 中文锚点、6 类链接分流、图片内容校验与统一 `路径 → 字节` 产物生成 |
+| `cmd/context-infra/` | `context-infra` 主 CLI 入口、`dev` 与 `build`（`build.go`/`build_rename.go`/`build_rename_other.go` 原子对换与单段卸载）、包依赖 DAG 与 `go/types` 写盘守卫及回归测试（`main_test.go`/`build_test.go`/`build_rename_test.go`） |
+| `internal/` | 私有核心包根目录（扫描、渲染、预览服务、内嵌资产及 M3 门控守卫） |
+| `internal/assets/` | `go:embed` 静态前端资产包（仅导出 `var FS embed.FS`：亮暗 CSS、交互与 `ciSearch` 本地检索 JS、gzipped `mermaid@11.17.2` 与 MIT LICENSE，零外网） |
+| `internal/model/` | 只读仓库扫描器（Go 1.24 `os.Root`）、共享 Goldmark AST 解析器（含 `ShownText`）、9 栏目/状态/驾驶舱与里程碑模型（严禁 HTML/renderer/`net/http`） |
+| `internal/render/` | Goldmark HTML 渲染、GitHub 中文锚点、6 类链接分流、图片内容校验、统一 `路径 → 字节` 产物与 `_ci/search-index.js` 生成（`search.go`）及 Node 检索/浮层回归（`search_test.go`） |
 | `internal/server/` | 本机回环 HTTP 预览服务、`Host` 头防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 |
 
 ---

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{{.Assets}}style.css">
 {{if .Mermaid}}<script src="{{.Assets}}mermaid.min.js"></script>
 {{end}}<script src="{{.Assets}}app.js"></script>
+<script src="{{.Assets}}search-index.js" async></script>
 </head>
 <body>
 {{template "sprite"}}
@@ -19,7 +20,8 @@
 </nav>
 <button type="button" class="icon-btn only-narrow" data-drawer="side" aria-expanded="false" aria-label="目录" title="目录">{{icon "menu"}}</button>
 {{- if .TOC}}<button type="button" class="icon-btn only-narrow" data-drawer="toc" aria-expanded="false" aria-label="大纲" title="大纲">{{icon "outline"}}</button>{{end -}}
-<button type="button" class="icon-btn" data-action="theme" aria-label="切换暗色" title="切换暗色">{{icon "sun" "i-sun"}}{{icon "moon" "i-moon"}}</button>
+<button type="button" class="search-btn" data-drawer="search" aria-expanded="false" aria-haspopup="dialog" aria-keyshortcuts="/ Meta+K Control+K" aria-label="搜索" title="搜索（/、⌘K 或 Ctrl+K）">{{icon "search"}}<span>搜索</span><kbd>/</kbd></button>
+{{- ""}}<button type="button" class="icon-btn" data-action="theme" aria-label="切换暗色" title="切换暗色">{{icon "sun" "i-sun"}}{{icon "moon" "i-moon"}}</button>
 </div></header>
 <div class="shell"{{if .TOC}} data-toc{{end}}>
 <nav class="side" aria-label="{{.Name}}目录"><div class="side-head">{{.Name}}</div>
@@ -75,6 +77,11 @@
 {{end}}</nav>
 {{end}}</div>
 <div class="scrim"></div>
+<div class="search card" role="dialog" aria-modal="true" aria-label="搜索">
+<div class="search-bar">{{icon "search"}}<input type="text" role="combobox" aria-label="搜索文档" aria-expanded="false" aria-controls="ci:hits" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="搜索标题、正文或代码标识符"><button type="button" data-action="close" aria-label="关闭搜索" title="关闭"><kbd>Esc</kbd></button></div>
+<div class="search-meta"><p class="search-note" role="status"></p><p class="search-keys"><kbd>↑</kbd> <kbd>↓</kbd> 选择　<kbd>Enter</kbd> 打开</p></div>
+<div class="search-list"><div class="search-hits" id="ci:hits" role="listbox" aria-label="搜索结果"></div><button type="button" class="search-more" data-action="more" hidden></button></div>
+</div>
 <output class="toast" role="status"></output>
 </body>
 </html>
@@ -96,6 +103,7 @@
 <symbol id="i-:adr" viewBox="0 0 24 24"><circle cx="6.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><path d="M6.5 7.5v9M17.5 9.5c0 4.2-6 3-10 7.4"/></symbol>
 <symbol id="i-:ops" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="m7.5 9.2 2.8 2.8-2.8 2.8M12.8 15h3.8"/></symbol>
 <symbol id="i-:cold" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4.6" rx="1.2"/><path d="M5 9.1V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9.1M10 13h4"/></symbol>
+<symbol id="i-:search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.7 4.7"/></symbol>
 <symbol id="i-:sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8"/><path d="M12 3.2v1.9M12 18.9v1.9M3.2 12h1.9M18.9 12h1.9M5.8 5.8l1.3 1.3M16.9 16.9l1.3 1.3M18.2 5.8l-1.3 1.3M7.1 16.9l-1.3 1.3"/></symbol>
 <symbol id="i-:moon" viewBox="0 0 24 24"><path d="M19.8 14.4A8.2 8.2 0 1 1 9.6 4.2a6.5 6.5 0 0 0 10.2 10.2z"/></symbol>
 <symbol id="i-:copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>

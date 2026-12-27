@@ -8,9 +8,9 @@
 
 | 契约域 | 规划源码路径 | 接口边界与机械守卫 |
 | :--- | :--- | :--- |
-| CLI 命令与退出码 | `cmd/context-infra`（已落盘） | 解析参数、路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫 |
+| CLI 命令与退出码 | `cmd/context-infra`（M1+M2 已落盘） | 路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫与 `go/types` 写盘守卫（全仓仅 `build.go` 许 `Root.Mkdir`/`Root.OpenFile`/`File.Write`、`build_rename.go` 许 `Syscall6`/`BytePtrFromString`，禁用 `Root.Remove`） |
 | 仓库扫描与语义模型 | `internal/model`（已落盘） | `Scan(*os.Root, name) -> Site`：只读扫描与共享 Goldmark AST 行内/引用解析，严禁 renderer、`html/template`、`net/http` |
-| 渲染与静态产物生成 | `internal/render`（M1 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产并隔离副本） |
+| 渲染与静态产物生成 | `internal/render`（M1+M2 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产隔离副本与 `_ci/search-index.js`） |
 | 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + 同源 `data-version` 注入 + SSE |
 | 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
 | 机械守卫与冷启动 | `internal/guard` / `internal/scaffold`（M3 门控） | 100% 兼容 `.docguard.json`，M2 伴生站验收后再拍板启动 |
@@ -23,7 +23,7 @@
 | 命令 | 核心参数 | 行为与副作用边界 | 退出码约定 |
 | :--- | :--- | :--- | :--- |
 | `context-infra dev` | `--repo <dir>`（默认 `.`）、`--addr <host:port>`（默认 `127.0.0.1:4173`）、`--open` | 启动本地回环热更新伴生站（`Host` 校验 + 500ms 双快照轮询）；对目标仓严格只读 | `0` 正常退出；`1` 运行错误；`2` 参数非法 |
-| `context-infra build` | `--repo <dir>`（默认 `.`）、`--out <dir>`（**必填**） | 导出零 CDN、全相对路径、支持 HTTP 与 `file://` 的静态站；仅写入安全校验通过的 `--out` | `0` 成功；`1` 构建/安全拒绝；`2` 参数非法或缺失 `--out` |
+| `context-infra build` | `--repo <dir>`（默认 `.`）、`--out <dir>`（**必填**） | 导出零 CDN、全相对路径、支持 HTTP 与 `file://` 的静态站；仅向通过 Fail-Closed 核验的 `--out` 原子发布 | `0` 成功（含新站生效但旧目录有残留并 stderr 告警）；`1` 失败/取消/安全拒绝/停在中途；`2` 参数非法或缺失 `--out` |
 | `context-infra check` | `--repo <dir>`、`--config <path>`、`--hook <antigravity-stop\|claude-stop>`（M3 门控） | 执行目录、预算、`TREE.md` 双向同步、0 断链与 ADR 同步守卫；严格只读 | CLI：`0` 通过、`1` 拦截、`2` 参数错；Hook 输出 JSON 退出 `0` |
 | `context-infra init` | `--repo <dir>`、`--name <name>`、`--version <v0.1>`、`--force`（M3 门控） | 生成工程记忆契约骨架与软链；默认跳过已有文件不覆盖 | `0` 成功；`1` 写入冲突或失败；`2` 参数非法 |
 
@@ -34,7 +34,7 @@
 ### 3.1 元数据、栏目与状态判定规则
 | 判定项 | 精确规则（机械可测） | 缺省降级与边界策略 |
 | :--- | :--- | :--- |
-| 项目名与版本 | 项目名取 `README.md` 首个 H1（无则取仓库目录名）；版本取 `docs/TREE.md`「当前现行最新版本」首个 `vX.Y`（含补丁号） | 版本回退至 `docs/PROGRESS.md`「当前版本」行，均无则不显示 |
+| 项目名与版本 | 项目名取 `README.md` 首个 H1（无则按文件系统解析 `--repo` 软链后的真实目录名，`dev`/`build` 一致）；版本取 `docs/TREE.md`「当前现行最新版本」首个 `vX.Y`（含补丁号） | 版本回退至 `docs/PROGRESS.md`「当前版本」行，均无则不显示 |
 | 文档标题 | 取首个 `# H1`（去行内 Markdown 标记） | 回退至首个任意级标题（`H2`–`H6`），再回退至去扩展名文件名 |
 | 9 短词工程栏目 | `home`（`PROGRESS`/`TREE`/`README` 及未归类 `docs/`）、`core`（`CORE`/`AGENTS`）、`ideas`（`IDEAS`）、`tasks`（`tasks/`）、`specs`（热区 `specs/`）、`arch`（`ARCHITECTURE`/`INTERFACE_CONTRACTS`）、`adr`（`adr/`）、`ops`（`runbook/`）、`cold`（冷区） | 无内容栏目在顶栏隐藏；根目录仅收 `AGENTS.md`（跳过软链）；被取代 ADR 同列 `adr` 与 `cold` 双计 |
 | 已结项任务过滤 | `tasks` 总览页底部折叠「已结项任务」区 | 仅取 `docs/archive/` 中状态不含 `Spec` 且文件名不以 `-spec.md` 结尾的文件 |
@@ -62,11 +62,14 @@
 
 ## 4. 已冻结前端接口、搜索契约（M2）与安全不变量
 - **已冻结前端骨架 DOM（M1 风格拍板）**：框架 `.topbar/.brand/.tabs/.tab/.tab-count/.shell[data-toc]/.side/.side-link/.side-dot/.page/.toc`，总览 `.lead/.tile/.tally/.board[data-cols=doc|adr]/.row/.fold`，首页 `.glance-card[data-kind][data-need]/.stages/.stage/.panel/.entry`。
-- **已冻结前端组件与状态**：正文 `.sheet/.sheet-bar/.prose/.raw/.table/.path-chip/.code/.diagram/.notice/.cold-note/.pill[data-tone]`，状态 `html[data-theme]`（键 `ci-theme`）、`body[data-open=side|toc]`、`body[data-view=read|raw]`；内联 SVG sprite 用 `#i-:名称`、图表用 `Diagram-N`、主区用 `ci:content` 防撞名；禁带 `.proto`/`data-proto-missing`。
-- **`dev` 热更新协议**：`server` 发送 `.html` 时从同一 `state` 注入 `data-version`；前端仅在 `data-dev` 存在且标签页可见时连 `/_ci/events`（后台断开、切回重连核对版本，避 6 连接限制），版本变动保存阅读态与滚动位置刷新，报错显 `.notice`。
-- **检索索引载体（M2）**：输出为普通脚本 `_ci/search-index.js`（挂载全局数据对象，不用 `fetch` 或 ES module，确保 `file://` 可用）；含页路径、标题、栏目、冷热标签、章节标题与锚点、归一化正文文本与 `TREE.md` 顺序权重。
-- **检索与排序契约（M2）**：按空格分词全命中（大小写不敏感，中文词零命中时二元组兜底）；固定 5 档（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`），**同档内热区优先**，再按 `TREE.md` 顺序。
-- **`build --out` 防误删契约**：`--out` 必填；解析全部软链后拒绝目标仓根及其任意子路径；仅允许目标目录不存在、为空或根目录含 `.context-infra-site` 标记文件；先写同级临时目录全量成功后再原子替换目标目录。
+- **已冻结前端组件与状态**：正文 `.sheet/.sheet-bar/.prose/.raw/.table/.path-chip/.code/.diagram/.notice/.cold-note/.pill[data-tone]`，搜索 `.search-btn/.search/.search-hits/.hit/.search-more`（`id="ci:hits"` / `ci:hit-N`），状态 `html[data-theme]`（键 `ci-theme`）、`body[data-open=side|toc|search]`、`body[data-view=read|raw]`；内联 SVG sprite 用 `#i-:名称`（含 `#i-:search`）、图表用 `Diagram-N`、主区用 `ci:content` 防撞名；禁带 `.proto`/`data-proto-missing`。
+- **`dev` 热更新协议**：`server` 发送 `.html` 时从同一 `state` 注入 `data-version`；前端仅在 `data-dev` 存在且标签页可见时连 `/_ci/events`（后台断开、切回重连核对版本，避 6 连接限制），版本变动保存阅读态、搜索词与滚动位置刷新，报错显 `.notice`。
+- **检索索引载体（M2 已冻结）**：输出普通脚本 `_ci/search-index.js`（`<script async>` 加载并直接监听脚本 `load`/`error`，挂载 `window.ciIndex`，供 `window.ciSearch` 扫描，不用 `fetch`/ES module，确保 `file://` 可用）；含 `page`/`path`/`title`/`tab`/`cold` 与按实际渲染标题顺序划分的 `parts`（首段 + 嵌套块内有锚点 H2/H3，复用空 alt 外图显示文本）。
+- **检索排序与交互契约（M2 已冻结）**：空格分词文档级 AND（大小写折叠等长，`İ`→`i`、`ς`→`σ`），多词取最弱档位且每篇列最相符 1 段；固定 5 档（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`，文档标题与 H2/H3 同享 1/2 档），**同档内热区优先**，再按 `TREE.md` 序；仅纯汉字 `≥3` 字零命中时在标题/路径/单章节内分别按二元组覆盖 `≥50%` 兜底（不跨区拼凑）。
+- **搜索浮层与快捷键契约（M2 已冻结）**：结果每批渲染 50 条配「显示更多（还有 N 篇）」（方向键触底自动续载，归档项必可达且显「归档」标）；`/` 与 `Ctrl/Cmd+K` 在 `INPUT`/`TEXTAREA`/`SELECT`/`contentEditable` 内不劫持（搜索框自身支持 `Ctrl/Cmd+K` 重选），全程保护输入法 `isComposing`/`keyCode=229` 与 `Esc` 关闭回焦。
+- **`build --out` 安全与平台契约（M2 已冻结）**：`--out` 必填；按文件系统逐段先跟软链再算 `..`（未存在路径后接 `..` 拒绝）；拒绝根目录、软链、`--out` 落入或包含源仓，以及非空且无精确小写常规文件 `.context-infra-site` 的目录；支持 `darwin/{amd64,arm64}`（`renameatx_np`/`unlinkat`）与 `linux/{amd64,arm64}`（`renameat2`/`unlinkat`），其他平台在写盘前 Fail-Closed 报错退出 `1`（`dev` 不受影响）。
+- **`build` 原子发布与源仓防线（M2 已冻结）**：临时目录最先写标记、排他创建防重名、清理时最后删标记；所有目录打开统一经 `openDir` 拒开源仓，删除统一走单段 `AT_REMOVEDIR`/`unlinkat`。
+- **`build` 退出码与现场语义（M2 已冻结）**：发布前不符/已还原/取消退出 `1`（保原站）；停在中途（新站或旧目录被换、换不回、清理时 `--out` 改指/断链）退出 `1` 且两处原样保留不删；新站生效且 `--out` 未漂移，仅旧目录失格/含源仓/删不净或 `--repo` 单独挪走退出 `0` 并 stderr 报残留（旧目录已被用户挪走退出 `0`）。
 - **零外网 CDN 与 CSP 守卫**：全页启用 `<meta>` CSP（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`）；`dev` 模式因浏览器对响应头与 `<meta>` 取交集，两者均附 `connect-src 'self'` 给 SSE，`build` 不含该项。
 - **启动一致性与资产校验**：`dev` 首次构建后复核快照，若文件持续变动最多重试 5 次后清晰报错退出 `1`；所有脚本均为外部 `<script>`（禁内联脚本）；自动化测试核验 HTML/CSS 零外网资源与 `mermaid@11.17.2` `.gz` 解压 SHA-256。
 - **零回写与只读安全**：`dev`、`build`（源仓侧）与 `check` 对目标仓库严格只读，验收测试通过运行前后源仓文件哈希比对守死。

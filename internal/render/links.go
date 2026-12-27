@@ -211,6 +211,7 @@ func (a *article) image(w util.BufWriter, source []byte, node ast.Node, entering
 	}
 	if alt == "" {
 		alt = dest
+		a.shown[n] = dest
 	}
 	open, end := t.tags(title)
 	for p := n.Parent(); p != nil; p = p.Parent() {

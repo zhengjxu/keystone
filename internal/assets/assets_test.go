@@ -4,9 +4,11 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -109,4 +111,67 @@ func TestStyleAndScriptAreSelfContained(t *testing.T) {
 			t.Errorf("守卫漏掉了 %q", bad)
 		}
 	}
+}
+
+// 搜索结果里的文字与高亮在亮暗两套主题、普通与选中两种状态下，对比度都不低于 4.5。
+func TestSearchHitsAreReadable(t *testing.T) {
+	css := read(t, "style.css")
+	pick := func(re, from string) string {
+		t.Helper()
+		m := regexp.MustCompile(re).FindStringSubmatch(from)
+		if m == nil {
+			t.Fatalf("样式里找不到 %s", re)
+		}
+		return m[1]
+	}
+	light, dark := pick(`(?s):root \{(.*?)\n\}`, css), pick(`(?s):root\[data-theme="dark"\] \{(.*?)\n\}`, css)
+	mark := pick(`\.hit mark \{([^}]*)\}`, css)
+	share, err := strconv.Atoi(pick(`background: color-mix\(in srgb, var\(--accent\) (\d+)%, transparent\)`, mark))
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := map[string]string{"高亮": pick(`(?:^|[ ;])color: var\(--([a-z0-9-]+)\)`, mark)}
+	for _, class := range []string{"hit", "hit-part", "hit-text", "hit-foot"} {
+		texts[class] = pick(`\n\.`+class+` \{[^}]*[ ;]color: var\(--([a-z0-9-]+)\)`, css)
+	}
+	for theme, tokens := range map[string]string{"亮": light, "暗": dark} {
+		colour := func(name string) (c [3]float64) {
+			t.Helper()
+			v, err := strconv.ParseUint(pick(`--`+name+`: #([0-9a-f]{6});`, tokens), 16, 32)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return [3]float64{float64(v >> 16), float64(v >> 8 & 255), float64(v & 255)}
+		}
+		for state, ground := range map[string]string{"普通": "card", "选中": "accent-soft"} {
+			plain, accent := colour(ground), colour("accent")
+			for what, token := range texts {
+				bg := plain
+				if what == "高亮" {
+					for i := range bg {
+						bg[i] += (accent[i] - bg[i]) * float64(share) / 100
+					}
+				}
+				if got := contrast(colour(token), bg); got < 4.5 {
+					t.Errorf("%s色、%s：%s 的对比度只有 %.2f", theme, state, what, got)
+				}
+			}
+		}
+	}
+}
+
+// contrast 按 WCAG 计算两种 sRGB 颜色的对比度。
+func contrast(a, b [3]float64) float64 {
+	light := func(c [3]float64) float64 {
+		for i, v := range c {
+			if v /= 255; v <= 0.04045 {
+				c[i] = v / 12.92
+			} else {
+				c[i] = math.Pow((v+0.055)/1.055, 2.4)
+			}
+		}
+		return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]
+	}
+	x, y := light(a), light(b)
+	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }

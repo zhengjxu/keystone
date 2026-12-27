@@ -1,6 +1,7 @@
 package render
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"maps"
@@ -61,8 +62,28 @@ func buildDir(t *testing.T, dir string, files map[string]string, opts Options) m
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkSite(t, out)
+	for _, p := range siteProblems(out, scanned(t, dir)) { // 每次渲染都要满足的不变量
+		t.Error(p)
+	}
 	return out
+}
+
+// scanned 返回扫描到的文档路径，次序即索引应有的次序。
+func scanned(t *testing.T, dir string) (docs []string) {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	site, err := model.Scan(root, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range site.Docs {
+		docs = append(docs, d.Path)
+	}
+	return docs
 }
 
 var (
@@ -73,16 +94,9 @@ var (
 	loadRe   = regexp.MustCompile(`(?i)url\(|@import|https?:|//[a-z0-9]`) // 样式里会触发加载的写法
 )
 
-// checkSite 是每次渲染都要满足的不变量。
-func checkSite(t *testing.T, out map[string]string) {
-	t.Helper()
-	for _, p := range siteProblems(out) {
-		t.Error(p)
-	}
-}
-
-// siteProblems 检查整站：标签配对、无嵌套链接、无站外资源与内联脚本、无样稿残留、id 不重复、资源与链接及锚点 0 断链。
-func siteProblems(out map[string]string) (problems []string) {
+// siteProblems 检查整站：标签配对、无嵌套链接、无站外资源与内联脚本、无样稿残留、id 不重复、资源与链接及锚点（含检索索引里的）0 断链，
+// 且索引与扫描到的 docs 逐篇对应。
+func siteProblems(out map[string]string, docs []string) (problems []string) {
 	report := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 	ids := map[string][]string{}
 	type ref struct{ page, to, anchor string }
@@ -142,7 +156,7 @@ func siteProblems(out map[string]string) (problems []string) {
 			}
 			switch tag {
 			case "script":
-				if !regexp.MustCompile(`^(\.\./)*_ci/(app|mermaid\.min)\.js$`).MatchString(attrs["src"]) || !strings.HasPrefix(body[m[1]:], "</script>") {
+				if !regexp.MustCompile(`^(\.\./)*_ci/(app|mermaid\.min|search-index)\.js$`).MatchString(attrs["src"]) || !strings.HasPrefix(body[m[1]:], "</script>") {
 					report("%s: 只允许引用框架脚本 %s", name, whole)
 				}
 			case "link":
@@ -186,6 +200,30 @@ func siteProblems(out map[string]string) (problems []string) {
 			report("%s: 未闭合 %v", name, stack)
 		}
 	}
+	entries, err := readIndex(out[indexPath])
+	if err != nil {
+		report("%s: %v", indexPath, err)
+	}
+	var listed []string
+	for _, d := range entries {
+		listed = append(listed, d.Path)
+		page := strings.TrimSuffix(d.Path, ".md") + ".html"
+		if back, err := url.Parse(d.Page); err != nil || back.Path != page || (&url.URL{Path: page}).String() != d.Page {
+			report("%s: 地址 %q 不是 %s 的规范编码", indexPath, d.Page, page)
+		}
+		if len(d.Parts) == 0 || d.Parts[0].Heading != "" || d.Parts[0].Anchor != "" {
+			report("%s: %s 缺少首段", indexPath, d.Path)
+		}
+		for i, p := range d.Parts {
+			if i > 0 && (p.Heading == "" || p.Anchor == "") {
+				report("%s: %s 第 %d 段缺少标题或锚点", indexPath, d.Path, i)
+			}
+			refs = append(refs, ref{indexPath, page, p.Anchor})
+		}
+	}
+	if !slices.Equal(listed, docs) {
+		report("%s: 收录的文档与扫描到的不一致\n有 %q\n应为 %q", indexPath, listed, docs)
+	}
 	for _, r := range refs {
 		if _, ok := out[r.to]; !ok {
 			report("%s: 断链 → %s", r.page, r.to)
@@ -194,6 +232,15 @@ func siteProblems(out map[string]string) (problems []string) {
 		}
 	}
 	return problems
+}
+
+// readIndex 解析索引脚本：只能是一句赋值，且不含能提前结束脚本的字符。
+func readIndex(script string) (docs []indexed, err error) {
+	data, ok := strings.CutPrefix(script, "window.ciIndex = ")
+	if !ok || !strings.HasPrefix(data, "[") || !strings.HasSuffix(data, ";\n") || strings.ContainsAny(data, "<>&\u2028\u2029") {
+		return nil, fmt.Errorf("检索索引格式不当")
+	}
+	return docs, json.Unmarshal([]byte(strings.TrimSuffix(data, ";\n")), &docs)
 }
 
 var proseRe = regexp.MustCompile(`(?s)<article class="prose">\n(.*?)</article>`)
@@ -546,7 +593,7 @@ func TestHomeFallsBack(t *testing.T) {
 	lacks(t, "README", readme, "暂无", "查看完整进度")
 
 	empty := build(t, nil)
-	if names := slices.Sorted(maps.Keys(empty)); !slices.Equal(names, []string{"_ci/app.js", "_ci/style.css", "index.html"}) {
+	if names := slices.Sorted(maps.Keys(empty)); !slices.Equal(names, []string{"_ci/app.js", "_ci/search-index.js", "_ci/style.css", "index.html"}) {
 		t.Errorf("空仓库应只有首页与框架资产: %v", names)
 	}
 	wants(t, "空仓库", empty["index.html"], "<title>驾驶舱 · demo</title>")

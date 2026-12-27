@@ -26,7 +26,7 @@ type Options struct {
 
 // Render 渲染整站。root 只用于核对链接目标与读取被引用的图片。
 func Render(site *model.Site, root *os.Root, opts Options) (map[string][]byte, error) {
-	b := &builder{site: site, root: root, dev: opts.Dev, images: map[string][]byte{}, csp: csp,
+	b := &builder{site: site, root: root, dev: opts.Dev, images: map[string][]byte{}, indexed: []indexed{}, csp: csp,
 		out: map[string][]byte{assetDir + "style.css": asset("style.css"), assetDir + "app.js": asset("app.js")}}
 	if opts.Dev {
 		b.csp += "; connect-src 'self'"
@@ -41,6 +41,7 @@ func Render(site *model.Site, root *os.Root, opts Options) (map[string][]byte, e
 		}
 	}
 	b.home()
+	b.out[indexPath] = b.searchIndex()
 	maps.Copy(b.out, b.images)
 	return b.out, b.err
 }
@@ -115,6 +116,7 @@ type builder struct {
 	images map[string][]byte // 已核对过内容的仓内图片；与页面分开存放，以免互相误认
 	err    error             // 首个错误，非空时整站作废
 
+	indexed    []indexed
 	milestones string // PROGRESS 页中里程碑表格的锚点
 }
 
@@ -301,6 +303,7 @@ func (b *builder) document(d *model.Doc) {
 	a := b.article(d, name)
 	p := page{Title: d.Title, Sheet: b.sheet(a, d)}
 	p.Mermaid = a.diagrams // 渲染正文之后才知道
+	a.index()
 	if d.Section == model.Ideas {
 		p.Title = sections[model.Ideas].name
 		p.Lead = &lead{Title: p.Title, About: sections[model.Ideas].about}

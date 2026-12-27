@@ -68,32 +68,39 @@ func (d *Doc) parse(p parser.Parser, md string) ast.Node {
 func (d *Doc) plain(md string) string { return PlainText(d.parse(inlineParser, md), []byte(md)) }
 
 // PlainText 返回节点的可见文字，已还原反斜杠转义与 HTML 实体。
-func PlainText(n ast.Node, source []byte) string {
+func PlainText(n ast.Node, source []byte) string { return ShownText(n, source, nil) }
+
+// ShownText 与 PlainText 相同，但 shown 中的节点以给定文字代替。
+func ShownText(n ast.Node, source []byte, shown map[ast.Node]string) string {
 	var b strings.Builder
 	var walk func(ast.Node)
 	walk = func(n ast.Node) {
-		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-			switch c := c.(type) {
-			case *ast.Text:
-				if value := c.Segment.Value(source); n.Kind() == ast.KindCodeSpan {
-					b.Write(value)
-				} else {
-					b.WriteString(Unescape(value))
-				}
-				if c.SoftLineBreak() || c.HardLineBreak() {
-					b.WriteByte(' ')
-				}
-			case *ast.String: // 只可能来自 lineBreak
+		if text, ok := shown[n]; ok {
+			b.WriteString(text)
+			return
+		}
+		switch n := n.(type) {
+		case *ast.Text:
+			if value := n.Segment.Value(source); n.Parent().Kind() == ast.KindCodeSpan {
+				b.Write(value)
+			} else {
+				b.WriteString(Unescape(value))
+			}
+			if n.SoftLineBreak() || n.HardLineBreak() {
 				b.WriteByte(' ')
-			case *ast.AutoLink:
-				b.Write(c.Label(source))
-			case *ast.FencedCodeBlock, *ast.CodeBlock: // 代码没有子节点，原文自带换行
-				b.Write(c.Lines().Value(source))
-			default:
+			}
+		case *ast.String: // 只可能来自 lineBreak
+			b.WriteByte(' ')
+		case *ast.AutoLink:
+			b.Write(n.Label(source))
+		case *ast.FencedCodeBlock, *ast.CodeBlock: // 代码没有子节点，原文自带换行
+			b.Write(n.Lines().Value(source))
+		default:
+			for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 				walk(c)
-				if c.Type() == ast.TypeBlock {
-					b.WriteByte(' ')
-				}
+			}
+			if n.Type() == ast.TypeBlock {
+				b.WriteByte(' ')
 			}
 		}
 	}

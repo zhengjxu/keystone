@@ -45,7 +45,7 @@ func TestMermaidIsLoadedOnlyWhereNeeded(t *testing.T) {
 			t.Errorf("%s 加载图表组件 = %v", name, loads(page))
 		}
 	}
-	wants(t, "含图页面", some["docs/specs/a.html"], `<link rel="stylesheet" href="../../_ci/style.css">`+"\n"+`<script src="../../_ci/mermaid.min.js"></script>`+"\n"+`<script src="../../_ci/app.js"></script>`+"\n</head>")
+	wants(t, "含图页面", some["docs/specs/a.html"], `<link rel="stylesheet" href="../../_ci/style.css">`+"\n"+`<script src="../../_ci/mermaid.min.js"></script>`+"\n"+`<script src="../../_ci/app.js"></script>`+"\n"+`<script src="../../_ci/search-index.js" async></script>`+"\n</head>")
 
 	for what, files := range map[string]map[string]string{
 		"速览补充说明": {"docs/PROGRESS.md": "## 驾驶舱速览\n- **当前版本**：v1\n\n补充\n\n```mermaid\ngraph LR; A-->B\n```\n"},
@@ -330,7 +330,7 @@ func TestIconsResolveAndNeverClashWithHeadings(t *testing.T) {
 	first := build(t, files)["index.html"]
 	var headings strings.Builder
 	for _, m := range symbolRe.FindAllStringSubmatch(first, -1) {
-		headings.WriteString("## " + m[1] + "\n\n") // 以图标 id 作标题；checkSite 核对 id 唯一
+		headings.WriteString("## " + m[1] + "\n\n") // 以图标 id 作标题；siteProblems 核对 id 唯一
 	}
 	files["docs/specs/s.md"] = mermaidDoc + headings.String()
 
@@ -368,16 +368,17 @@ func TestFrameMatchesTheFrozenDesign(t *testing.T) {
 	home, spec := out["index.html"], out["docs/specs/a.html"]
 	const (
 		theme = `<button type="button" class="icon-btn" data-action="theme" aria-label="切换暗色" title="切换暗色"><svg class="i i-sun" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-:sun"/></svg><svg class="i i-moon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-:moon"/></svg></button>`
+		find  = `<button type="button" class="search-btn" data-drawer="search" aria-expanded="false" aria-haspopup="dialog" aria-keyshortcuts="/ Meta+K Control+K" aria-label="搜索" title="搜索（/、⌘K 或 Ctrl+K）">{search}<span>搜索</span><kbd>/</kbd></button>`
 		side  = `<button type="button" class="icon-btn only-narrow" data-drawer="side" aria-expanded="false" aria-label="目录" title="目录">{menu}</button>`
 		toc   = `<button type="button" class="icon-btn only-narrow" data-drawer="toc" aria-expanded="false" aria-label="大纲" title="大纲">{outline}</button>`
 	)
-	wants(t, "首页", home, "</nav>\n"+side+theme+"\n</div></header>", `<header class="lead"><span class="tile">{home}</span>`,
+	wants(t, "首页", home, "</nav>\n"+side+find+theme+"\n</div></header>", `<header class="lead"><span class="tile">{home}</span>`,
 		`<a class="brand" href="index.html" title="示例"><svg class="brand-mark" viewBox="0 0 26 26" aria-hidden="true">`,
 		`title="首页" aria-current="page">{home}<span`, `docs/PROGRESS.md">{activity}<span class="side-text">完整进度`, `docs/TREE.md">{grid}<span class="side-text">全仓索引`, `README.md">{specs}<span class="side-text">项目简介`,
 		`docs/misc.md"><span class="side-dot" data-tone="none"></span><span class="side-text">杂项`,
 		`<h2 class="glance-head" title="当前版本"><span class="tile" data-tone="none">{tag}</span>当前版本</h2>`, `<span class="tile" data-tone="progress">{activity}</span>正在进行</h2>`,
 		`title="快捷入口">{link}快捷入口</h2>`, `<span class="tile" data-tone="none">{link}</span>其他</h2>`, `<div class="panel-head">{tasks}<h2>活跃任务</h2>`)
-	wants(t, "规格", spec, "</nav>\n"+side+toc+theme, `<a class="brand" href="../../index.html" title="示例">`, `docs/specs/a.md" aria-current="page"><span class="side-dot" data-tone="done"></span>`)
+	wants(t, "规格", spec, "</nav>\n"+side+toc+find+theme, `<a class="brand" href="../../index.html" title="示例">`, `docs/specs/a.md" aria-current="page"><span class="side-dot" data-tone="done"></span>`)
 	wants(t, "想法", out["docs/IDEAS.html"], `docs/IDEAS.md" aria-current="page">{ideas}<span class="side-text">想法收件箱`, `<span class="tile">{ideas}</span>`, `<div class="sheet-bar"><button`)
 	const rowGo = `</span><svg class="i row-go" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-:arrow"/></svg></a>`
 	wants(t, "决策总览", out["adr.html"], `<span class="row-date">`+rowGo)
@@ -385,7 +386,8 @@ func TestFrameMatchesTheFrozenDesign(t *testing.T) {
 	lacks(t, "首页", home, `data-drawer="toc"`)
 	for name, page := range out {
 		if strings.HasSuffix(name, ".html") {
-			lacks(t, name, page, "搜索", "样稿")
+			lacks(t, name, page, "样稿")
+			wants(t, name, page, `<div class="search card" role="dialog" aria-modal="true" aria-label="搜索">`, `_ci/search-index.js" async></script>`)
 		}
 	}
 	wants(t, "空表", build(t, map[string]string{"docs/adr/README.md": "# 索引"})["adr.html"], `<p class="board-empty">暂无架构决策</p>`)
@@ -436,12 +438,13 @@ func TestSiteGuardCatchesViolations(t *testing.T) {
 		"断链":                         page(`<a href="none.html">x</a>`),
 		"锚点不存在":                      page(`<a href="#none">x</a>`),
 		"id \"x\" 重复":                page(`<p id="x"></p><p id="x"></p>`),
+		"检索索引格式不当":                   asset(indexPath, "alert(1)"),
 		"互相嵌套":                       page(`<a href="a.html"><button></button></a>`),
 		"不配对":                        page(`<p></b>`),
 		"样式不得加载其他资源 \"url(\"":        asset("_ci/style.css", `a{background:url(x.png)}`),
 		"样式不得加载其他资源 \"@import\"":     asset("_ci/style.css", `@import "x.css";`),
 	} {
-		if got := siteProblems(out); !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, want) }) {
+		if got := siteProblems(out, []string{"docs/a.md"}); !slices.ContainsFunc(got, func(p string) bool { return strings.Contains(p, want) }) {
 			t.Errorf("应报告「%s」，实际 %q", want, got)
 		}
 	}

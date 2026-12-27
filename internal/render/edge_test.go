@@ -121,7 +121,7 @@ func TestPrototypeSharingAPageNameIsNeverServed(t *testing.T) {
 }
 
 func TestUnnumberedADRStaysReachable(t *testing.T) {
-	out := build(t, map[string]string{"docs/adr/notes.md": "# 讨论记录"}) // checkSite 核对左栏不断链
+	out := build(t, map[string]string{"docs/adr/notes.md": "# 讨论记录"}) // siteProblems 核对左栏不断链
 	wants(t, "决策总览", out["adr.html"], `href="docs/adr/notes.html"`, `<span class="row-title">讨论记录</span>`)
 
 	out = build(t, map[string]string{
@@ -210,7 +210,7 @@ func TestHomeExcerptsKeepReferenceLinks(t *testing.T) {
 }
 
 func TestHeadingNamedContentDoesNotClashWithTheFrame(t *testing.T) {
-	page := build(t, map[string]string{"docs/a.md": "## Content\n## content\n"})["docs/a.html"] // checkSite 核对 id 唯一
+	page := build(t, map[string]string{"docs/a.md": "## Content\n## content\n"})["docs/a.html"] // siteProblems 核对 id 唯一
 	wants(t, "页面", page, `<h2 id="content">`, `<h2 id="content-1">`, `<a href="#content" data-level="2">Content</a>`)
 	skip := regexp.MustCompile(`<a class="skip" href="#([^"]+)"`).FindStringSubmatch(page)[1]
 	wants(t, "跳到正文", page, `<main class="page" id="`+skip+`">`)
@@ -219,7 +219,7 @@ func TestHeadingNamedContentDoesNotClashWithTheFrame(t *testing.T) {
 func TestAnchorsTurnEveryBlankIntoHyphen(t *testing.T) {
 	out := build(t, map[string]string{
 		"docs/a.md": "### 0A\u3000先冻结现状\n### 甲\t乙\n### 丙\u00a0丁\n",
-		"docs/b.md": "[一](a.md#0a-先冻结现状) [二](a.md#甲-乙) [三](a.md#丙-丁)", // checkSite 核对锚点存在
+		"docs/b.md": "[一](a.md#0a-先冻结现状) [二](a.md#甲-乙) [三](a.md#丙-丁)", // siteProblems 核对锚点存在
 	})
 	wants(t, "标题", out["docs/a.html"], `id="0a-先冻结现状"`, `id="甲-乙"`, `id="丙-丁"`)
 }

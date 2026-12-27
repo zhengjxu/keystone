@@ -130,12 +130,12 @@ func (c *command) dev(args []string) int {
 
 // openRepo 打开只读边界，并返回目录名作为项目名的后备。
 func openRepo(dir string) (*os.Root, string, error) {
-	abs, err := filepath.Abs(dir)
+	real, _, _, err := resolve(dir)
 	if err != nil {
 		return nil, "", err
 	}
-	root, err := os.OpenRoot(abs)
-	return root, filepath.Base(abs), err
+	root, err := os.OpenRoot(real)
+	return root, filepath.Base(real), err
 }
 
 func source(root *os.Root, name string) server.Source {
@@ -160,18 +160,6 @@ func openBrowser(url string) error {
 		name, args = "rundll32", []string{"url.dll,FileProtocolHandler", url}
 	}
 	return exec.Command(name, args...).Run()
-}
-
-func (c *command) build(args []string) int {
-	c.String("repo", ".", "目标仓库目录")
-	out := c.String("out", "", "输出目录（必填）")
-	if code, ok := c.parse(args); !ok {
-		return code
-	}
-	if *out == "" {
-		return c.fail(exitUsage, "build 必须指定 --out <目录>")
-	}
-	return c.notYet("M2")
 }
 
 func (c *command) check(args []string) int {
