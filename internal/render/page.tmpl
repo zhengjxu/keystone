@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
+<title>{{.Title}} · {{.Site.Name}}</title>
+</head>
+<body>
+<a class="skip" href="#ci:content">跳到正文</a>
+<header class="topbar"><div class="topbar-in">
+<a class="brand" href="{{.Home}}"><span class="brand-name">{{.Site.Name}}</span>{{with .Site.Version}}<span class="brand-version">{{.}}</span>{{end}}</a>
+<nav class="tabs" aria-label="栏目">
+{{- range .Tabs}}<a class="tab" href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{.Name}}{{with .Count}}<span class="tab-count">{{.}}</span>{{end}}</a>{{end -}}
+</nav>
+</div></header>
+<div class="shell"{{if .TOC}} data-toc{{end}}>
+<nav class="side" aria-label="{{.Name}}目录"><div class="side-head">{{.Name}}</div>
+{{range $i, $group := .Side}}{{if $i}}<div class="side-sep"></div>
+{{end}}{{range $group}}<a class="side-link" href="{{.Href}}" title="{{.Hint}}"{{if .Current}} aria-current="page"{{end}}>{{with .Tone}}<span class="side-dot" data-tone="{{.}}"></span>{{end}}<span class="side-text">{{.Text}}</span></a>
+{{end}}{{end}}</nav>
+<main class="page" id="ci:content"><div class="page-in">
+{{with .Lead}}<header class="lead"><span class="tile"></span><div><h1>{{.Title}}</h1>{{with .About}}<p>{{.}}</p>{{end}}</div>{{with .More}}<a class="more lead-side" href="{{.}}">查看完整进度</a>{{end}}</header>
+{{end}}
+{{- with .Tally}}<div class="tally"><span class="tally-total">共 <b>{{.Total}}</b> {{.Unit}}</span>{{range .Pills}}<span class="pill" data-tone="{{.Tone}}">{{.Label}} <b>{{.N}}</b></span>{{end}}</div>
+{{end}}
+{{- with .Glance}}<div class="glance">
+{{range .}}<section class="glance-card card" data-kind="{{.Kind}}"{{with .Need}} data-need="{{.}}"{{end}}><h2 class="glance-head" title="{{.Label}}">{{.Title}}{{with .Count}}<span class="count">{{.}}</span>{{end}}</h2><div class="glance-body">{{.Body}}</div></section>
+{{end}}</div>
+{{end}}
+{{- with .Rest}}<div class="prose">
+{{.}}</div>
+{{end}}
+{{- with .Stages}}<section class="stages panel card"><div class="panel-head"><h2>里程碑</h2><span class="count">{{.Count}}</span><a class="more" href="{{.More}}">完整表格</a></div>
+{{range .Groups}}<details{{if .Open}} open{{end}}><summary><span class="pill" data-tone="{{.Tone}}">{{.Name}} <b>{{len .Items}}</b></span></summary>
+{{range .Items}}<div class="stage"><span class="stage-name">{{.Name}}</span><span class="stage-note">{{.Note}}</span></div>
+{{end}}</details>
+{{end}}</section>
+{{end}}
+{{- with .Board}}<div class="board card" data-cols="{{.Cols}}">
+{{if .Rows}}<div class="board-head">{{if eq .Cols "adr"}}<span>编号</span><span>决策</span><span>状态</span><span>日期</span>{{else}}<span>文档</span><span>状态</span>{{end}}<span></span></div>
+{{$adr := eq .Cols "adr"}}{{range .Rows}}{{if $adr}}{{template "adr-row" .}}{{else}}{{template "row" .}}{{end}}{{end}}{{else}}<p class="panel-empty">{{.Empty}}</p>
+{{end}}</div>
+{{with .Closed}}<details class="fold board card" data-cols="doc"><summary>已结项任务<span class="count">{{len .}}</span></summary>
+{{range .}}{{template "row" .}}{{end}}</details>
+{{end}}{{end}}
+{{- with .Sheet}}<div class="sheet card">
+<div class="sheet-bar">{{if ne .Status.Label "—"}}<span class="pill" data-tone="{{.Status.Tone}}">{{.Status.Label}}</span>{{end}}<button type="button" class="path-copy" data-copy="{{.Doc.Path}}" title="复制路径">{{.Doc.Path}}</button></div>
+{{if .Cold}}<p class="cold-note">归档文档，仅供回溯，内容可能已过时</p>
+{{end}}<article class="prose">
+{{.Body}}</article>
+<pre class="raw" tabindex="0" aria-label="Markdown 原文" hidden>
+{{.Doc.Raw}}</pre>
+</div>
+{{end}}
+{{- with .Panels}}<div class="panels">
+{{range .}}<section class="panel card"><div class="panel-head"><h2>{{.Name}}</h2><span class="count">{{.Count}}</span>{{with .More}}<a class="more" href="{{.}}">全部</a>{{end}}</div>
+{{range .Rows}}<a class="entry" href="{{.Href}}"><span class="entry-title">{{.Title}}</span><span class="entry-note">{{.Doc.Summary}}</span>{{template "pill" .Status}}</a>
+{{else}}<p class="panel-empty">{{.Empty}}</p>
+{{end}}</section>
+{{end}}</div>
+{{end}}</div></main>
+{{with .TOC}}<nav class="toc" aria-label="本页大纲"><p class="toc-title">本页大纲</p>
+{{range .}}<a href="{{.Href}}" data-level="{{.Level}}">{{.Text}}</a>
+{{end}}</nav>
+{{end}}</div>
+<div class="scrim"></div>
+<output class="toast" role="status"></output>
+</body>
+</html>
+{{define "pill"}}<span class="pill" data-tone="{{.Tone}}">{{.Label}}</span>{{end}}
+{{- define "status"}}<span class="row-status">{{template "pill" .}}{{with .Note}}<span class="pill-note" title="{{.}}">{{.}}</span>{{end}}</span>{{end}}
+{{- define "text"}}<span><span class="row-title">{{.Title}}</span><span class="row-note">{{.Doc.Summary}}</span><span class="row-path">{{.Doc.Path}}</span></span>{{end}}
+{{- define "row"}}<a class="row" href="{{.Href}}">{{template "text" .}}{{template "status" .Status}}</a>
+{{end}}
+{{- define "adr-row"}}<a class="row" href="{{.Href}}"><span class="row-no">{{or .Doc.Number "—"}}</span>{{template "text" .}}{{template "status" .Status}}<span class="row-date">{{.Doc.Date}}</span></a>
+{{end}}

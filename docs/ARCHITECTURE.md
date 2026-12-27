@@ -28,10 +28,10 @@ flowchart LR
 | 子系统 | 规划包路径 | 唯一职责 | 严禁越权行为 |
 | :--- | :--- | :--- | :--- |
 | CLI 入口 | `cmd/context-infra` | 解析参数、路由 `init`/`dev`/`build`/`check`、处理退出码与日志输出 | 严禁承载文档解析、渲染或规则校验核心逻辑 |
-| 仓库扫描与语义模型 | `internal/model` | 只读扫描目标仓库（Go 1.24 `os.Root`）、提取标题与版本、解析 `TREE.md` 排序/摘要、划分 9 工程栏目与精准冷热层 | 严禁写入目标仓库；严禁包含 HTML 渲染结果、大纲或依赖 `net/http` |
-| Markdown 与站点渲染 | `internal/render` | 纯 Markdown 转 HTML（Goldmark v1.8.8、GitHub 中文锚点、整格状态徽章、6 类链接分流、页内原文）并输出统一 `路径 → 字节` 产物与 `_ci/search-index.js` | 严禁写入源仓库；严禁输出任何外网 CDN 资源引用 |
+| 仓库扫描与语义模型 | `internal/model` | 只读扫描目标仓库（Go 1.24 `os.Root`）、共享 Goldmark AST 行内/引用解析、提取标题/版本/状态/驾驶舱/里程碑、划分 9 工程栏目与精准冷热层 | 严禁写入目标仓库；严禁包含 HTML 渲染结果、import `goldmark/renderer`/`html/template`/`net/http` |
+| Markdown 与站点渲染 | `internal/render` | 纯 Markdown 转 HTML（复用 `model` 行内解析与引用上下文、中文锚点、整格状态徽章、6 类链接分流、图片内容校验、页内原文）并输出统一 `路径 → 字节` 产物与 `_ci/search-index.js` | 严禁写入源仓库；严禁输出任何外网 CDN 资源引用 |
 | 嵌入式前端资产 | `internal/assets` | 通过 `go:embed` 暴露亮暗极简 CSS、大纲与本地搜索普通 `<script>` JS、压缩版 `mermaid@11.17.2`（`.gz` + SHA-256 校验） | 严禁依赖运行期 npm/Node 构建、ES module（破坏 `file://`）或外链字体/脚本 |
-| 本地预览服务 | `internal/server` | 绑定 `127.0.0.1` 回环并校验 `Host` 头防重绑定、标准库 `500ms` 双快照轮询原子热替换与 SSE 刷新推送 | 默认仅监听 `127.0.0.1`；重建失败须保留旧版；严禁写回源文档 |
+| 本地预览服务 | `internal/server` | 仅接收 `Snapshot`/`Build` 回调（零 `model`/`render` 依赖）、绑定回环字面量并校验 `Host` 防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 | 默认仅监听 `127.0.0.1`；重建失败须保留旧版；严禁写回源文档 |
 | 机械守卫引擎 | `internal/guard`（M3 门控） | 实现 `.docguard.json` 兼容的目录白名单、深度、预算、`TREE.md` 双向同步、0 断链、ADR 状态同步与 Agent Stop Hook | 严禁修改目标仓库内容（纯只读诊断与结构化退出码） |
 | 仓库冷启动器 | `internal/scaffold`（M3 门控） | 内嵌标准工程契约模板，在 `init` 时安全生成骨架与软链（遇已有文件默认不覆盖） | 未显式指定覆盖参数时严禁覆盖已有文件 |
 | 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接并升级 `repo-contracts-guard`，向各家 Coding Agent 暴露统一的工程记忆规范、Mode A/B/C 与伴生站用法 | 仅包含 Skill 指令与精简参考，不重复实现渲染与守卫逻辑 |

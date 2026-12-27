@@ -8,10 +8,10 @@
 
 | 契约域 | 规划源码路径 | 接口边界与机械守卫 |
 | :--- | :--- | :--- |
-| CLI 命令与退出码 | `cmd/context-infra`（M1） | 解析参数、路由子命令与退出码，不承载扫描或渲染逻辑 |
-| 仓库扫描与语义模型 | `internal/model`（M1） | `Scan(*os.Root) -> Site`：只读扫描，仅含原文与元数据，不含 HTML 或大纲 |
-| 渲染与静态产物生成 | `internal/render`（M1–M2） | `Render(Site) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一渲染产物 |
-| 本地预览与热更新 | `internal/server`（M1） | 回环监听 + `Host` 头防重绑定 + 500ms 双快照轮询 + SSE，仅分发渲染字节 |
+| CLI 命令与退出码 | `cmd/context-infra`（已落盘） | 解析参数、路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫 |
+| 仓库扫描与语义模型 | `internal/model`（已落盘） | `Scan(*os.Root, name) -> Site`：只读扫描与共享 Goldmark AST 行内/引用解析，严禁 renderer、`html/template`、`net/http` |
+| 渲染与静态产物生成 | `internal/render`（M1 后端已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物 |
+| 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + SSE |
 | 嵌入式本地资产 | `internal/assets`（M1） | 仅暴露 `embed.FS`（CSS/JS/gzipped `mermaid@11.17.2` 与 LICENSE），零外网 |
 | 机械守卫与冷启动 | `internal/guard` / `internal/scaffold`（M3 门控） | 100% 兼容 `.docguard.json`，M2 伴生站验收后再拍板启动 |
 | 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M2 验收后再拍板启动 |
@@ -47,12 +47,12 @@
 
 ### 3.2 路由、锚点与 6 类链接分流表
 - **站点路由与资产命名**：首页 `index.html`；多文档 Tab 总览状态表放根级 `<tab>.html`（`core`/`tasks`/`specs`/`arch`/`adr`/`ops`/`cold`），`ideas` 直出 `docs/IDEAS.md` 对应页面；详情页保留源相对路径并将 `.md` 替换为 `.html`（如 `docs/specs/x.md` → `docs/specs/x.html`）；框架资产集中于 `_ci/`（无 Mermaid 图时不生成 Mermaid 文件）。
-- **标题锚点规则**：严格按 GitHub 规则生成（小写、保留中文/Unicode 字母数字与连字符、去标点、空白转 `-`、同页重名追加 `-1` / `-2`），断链测试同步校验锚点存在性。
+- **标题锚点规则**：按 GitHub 规则生成（小写、保留中文/Unicode 字母数字与连字符、去标点、全部 Unicode 空白 `unicode.IsSpace` 转 `-`、同页重名追加 `-1` / `-2`），断链测试同步校验锚点存在性。
 
 | 链接类别 | 处理方式 | 安全与 0 断链不变量 |
 | :--- | :--- | :--- |
 | 1. 仓内受管 `.md` | 重写为全相对 `.html` 路由并保留 `#anchor` | 在根路径 HTTP、子路径 HTTP 与 `file://` 下均 0 断链 |
-| 2. 被 `.md` 引用的仓内本地图片 | 通过 `os.Root` 校验后随站安全提供（`dev` 内存 / `build` 仅拷贝被引用文件） | 仅放行白名单图片扩展名（png/jpg/jpeg/gif/webp/svg），不携带未引用大文件 |
+| 2. 被 `.md` 引用的仓内本地图片 | 经 `os.Root` 读取并核验实际文件字节（PNG/JPEG/GIF/WEBP 魔数；SVG 解析至 EOF 仅允许单一闭合 `<svg>` 根）后随站提供 | 仅放行有效图片且独立缓存不与页面混淆；已存在图片遇权限/I/O 不可读时令构建失败（`dev` 保旧页并重试，首启退出 `1`） |
 | 3. `docs/` 内 `.html` 原型与仓内非 md/非图文件 | 渲染为不可点击 404 的等宽路径胶囊（支持一键复制相对路径） | 严禁复制 `.html` 原型进产物，杜绝带入外网 CDN |
 | 4. 仓内目录链接 | 渲染为路径胶囊（支持一键复制路径） | 不依赖目录索引页，不产生 404 |
 | 5. 外部 `http(s)://` / `mailto:` 链接与外网图片 | 普通外链保留新标签跳转；外网图片降级为普通外链文字不加载 `<img>` | 严禁发起任何外部资源自动加载请求 |
@@ -66,5 +66,6 @@
 - **检索索引载体（M2）**：输出为普通脚本 `_ci/search-index.js`（挂载全局数据对象，不用 `fetch` 或 ES module，确保 `file://` 可用）；含页路径、标题、栏目、冷热标签、章节标题与锚点、归一化正文文本与 `TREE.md` 顺序权重。
 - **检索与排序契约（M2）**：按空格分词全命中（大小写不敏感，中文词零命中时二元组兜底）；固定 5 档（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`），**同档内热区优先**，再按 `TREE.md` 顺序。
 - **`build --out` 防误删契约**：`--out` 必填；解析全部软链后拒绝目标仓根及其任意子路径；仅允许目标目录不存在、为空或根目录含 `.context-infra-site` 标记文件；先写同级临时目录全量成功后再原子替换目标目录。
-- **零外网 CDN 与 CSP 守卫**：`file://` 与 HTTP 页面均启用 `<meta>` CSP（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`），`dev` HTTP 响应头加 `connect-src 'self'` 给 SSE；所有脚本均为普通外部 `<script>`（严禁内联脚本）；自动化测试解析 HTML 资源属性与 CSS `url()`/`@import` 并核验 `mermaid@11.17.2` `.gz` 解压 SHA-256。
+- **零外网 CDN 与 CSP 守卫**：全页启用 `<meta>` CSP（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`）；`dev` 模式因浏览器对响应头与 `<meta>` 取交集，两者均附 `connect-src 'self'` 给 SSE，`build` 不含该项。
+- **启动一致性与资产校验**：`dev` 首次构建后复核快照，若文件持续变动最多重试 5 次后清晰报错退出 `1`；所有脚本均为外部 `<script>`（禁内联脚本）；自动化测试核验 HTML/CSS 零外网资源与 `mermaid@11.17.2` `.gz` 解压 SHA-256。
 - **零回写与只读安全**：`dev`、`build`（源仓侧）与 `check` 对目标仓库严格只读，验收测试通过运行前后源仓文件哈希比对守死。
