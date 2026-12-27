@@ -1,6 +1,6 @@
 # TREE — 全仓索引地图、渐进披露入口与模块边界契约
 
-> **当前现行最新版本**：**`v0.1`**（`main` 分支 · M0–M2 已完成，待用户伴生站终验与 M3 门控拍板）  
+> **当前现行最新版本**：**`v0.1`**（`main` 分支 · M0–M2 已验收，M3 原生 `check`/`init` 启动）  
 > **机械双向守卫**：本文件由 `scripts/check-docs-and-layout.py` 强制双向校验——无论任何任务场景，新增、迁移或删除任何文档、脚本、资源或源码子系统必须同步更新本索引；**`README.md` 不得重复维护逐文件清单**。  
 > **渐进式披露索引规范**：本文件即仓库版 `llms.txt`——从热到冷分区排布，**每条摘要写清“何时该读 / 核心职责或结论”**，让 Agent 扫表即定位、按需加载全文。
 
@@ -34,7 +34,11 @@
 | `docs/adr/0002-unified-skill-absorbing-repo-contracts-guard.md` | Accepted | 规划 Skill 形态与本机迁移边界时读：合并为单一 Skill 承接升级 `repo-contracts-guard`，不并存两套 |
 
 ### 1.3 活跃并行单项与 AI 自主运行笔记（按需启用，仅登记实际文件）
-- 遇到多线并行或疑难排查时，按 `docs/tasks/<id>-<topic>.md` 扁平落盘并实时刷新，结项走 Mode C-1 原文迁入 `docs/archive/<id>-<topic>.md` 并更新全仓入链（当前尚无活跃任务单）。
+- 遇到多线并行、大阶段推进或疑难排查时，按 `docs/tasks/<topic>.md` 扁平落盘并实时刷新，结项走 Mode C-1 原文迁入 `docs/archive/<topic>.md` 并更新全仓入链。
+
+| 路径 | 状态 | 摘要（锚定目标 / 当前焦点） |
+| :--- | :---: | :--- |
+| `docs/tasks/m3-check-and-init.md` | `[活跃 · 进行中]` | M3（Go 原生 `check` 守卫与 `init` 骨架）9 节点小步推进单与实时进度记录 |
 
 ### 1.4 调研与无损冷归档区（永不默认加载，仅回溯核查时按索引查阅）
 - 后续外部调研、技术对比与原件统一落盘于 `docs/research/<date>-<topic>.md`；已结项执行详单与已合入历史增量 Spec 扁平原文归档至 `docs/archive/<file>.md`，豁免体积上限且强检 0 断链。

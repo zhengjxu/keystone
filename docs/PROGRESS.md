@@ -4,12 +4,11 @@
 > **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 触发 Mode C-1 归档折叠）；未验证严禁标 `DONE`。
 
 ## 驾驶舱速览（10 秒看清全局）
-- **当前版本与运行态**：`v0.1`（`main` · 最新提交 `83824b9`）· **M0–M2 全部研发与双仓实测验收完成**（去符号表零 CGO 单二进制 `9.9 MB`，覆盖 `dev` 实时预览 + 本地无词典秒搜 + `build` 原子离线静态导出，支持根路径 HTTP / 子路径 HTTP / `file://` 双击打开）
-- **正在进行（AI 在干啥）**：协作任务 `fm_b0ad9175d51b` 已完成 `m2_search_and_build`、`m2_code_review`（Codex 5 轮 29 项全清）与 `m2_verify`（双仓 6 场景真实 Chrome 实测与只读哈希校验全绿），已挂起等待你终验拍板
+- **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `83824b9`）· **M0–M2 伴生站已获用户终验通过**（任务 `fm_b0ad9175d51b` 结案），正式启动 **M3（Go 原生 `check` 守卫 + `init` 冷启动骨架）**
+- **正在进行（AI 在干啥）**：已完成 M3 9 步小步拆解（获批）、同步本地守卫脚本至 12-27 基线、登记 `IDEA-006` 并建置首份任务单 [m3-check-and-init.md](tasks/m3-check-and-init.md)，等待新 Claude Code 会话就绪后发起 M3 协作任务
 - **等我介入（待拍板 / 待验收）**：
-  1. 实测体验 M1+M2 伴生站（本仓与 `25.agent_bridge` 的 `dev` 预览、`/` 与 `Cmd/Ctrl+K` 本地秒搜、`build --out` 离线双击打开）
-  2. 拍板协作任务 `m2_user_accept_and_m3_gate`：是否继续追加 M3（Go 原生 `check`/`init`）与 M4（统一 Skill），还是先在此阶段结案或微调 M1/M2
-- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
+  1. 在 Claude Desktop 为 `/Users/bytedance/Desktop/Repos/28.context_infra` 新建一个空白 Claude Code 会话（发一句任意消息如「待命」让 AgentBridge 识别到新会话），告知我即可立即建 M3 协作任务并启动 `m3_align_spec`
+- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 任务单](tasks/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
 
@@ -28,16 +27,15 @@
 | M0：项目初始化与契约定稿 | `DONE` | `aac2fab` | 目录契约、宪章、与 Claude Code 对齐并经用户拍板的 `v0.1` Spec/契约/架构（三仓验证冷区规则 0 误报）、Day-0 守卫全绿 |
 | M1：前端风格拍板 + Go 底座 + `dev` 伴生站 | `DONE` | `0ef0602`、`72bf9dd`、`3bd9986` | v2 风格冻结 + Go 底座（Codex 6 轮 `B-1`–`B-31` 全清）+ 嵌入式前端与本地 Mermaid（Codex 6 轮 `F-1`–`F-26` 全清）+ 9.8 MB 单二进制双仓 Chrome 截图与只读哈希实测全绿 |
 | M2：本地秒搜 + `build` 离线静态导出 | `DONE` | `83824b9` | `_ci/search-index.js` 5 档分层秒搜 + `build --out` 原子对换防误删（Codex 5 轮 `M2-1`–`M2-29` 全清、9.9 MB 单二进制、双仓 `dev`/根 HTTP/子路径/`file://` 6 场景 Chrome 截图与只读哈希全绿） |
-| M3：Go 原生 `check` 守卫 + `init` 骨架 | `PENDING` | — | **门控待定**：待 M2 伴生站实测验收后由用户拍板是否启动 |
+| M3：Go 原生 `check` 守卫 + `init` 骨架 | `IN_PROGRESS` | — | 9 节点小步拆解已拍板（M3-A 基础守卫 → M3-B 状态同步与 Stop Hook → M3-C `init` 骨架，详单见 [m3-check-and-init.md](tasks/m3-check-and-init.md)） |
 | M4：统一 Skill 收口与端到端狗粮验收 | `PENDING` | — | **门控待定**：随 M3 拍板后启动（`skills/context-infra/` 承接升级 `repo-contracts-guard`） |
 
 ---
 
 ## 3. 当前活跃执行区（热区 — 结项走 Mode C-1 原文迁 `docs/archive/` 并折叠进 §2）
 
-### M2 验收与 M3 门控（协作任务 `fm_b0ad9175d51b`）
-- [x] `m2_search_and_build` + `m2_code_review` + `m2_verify`：完成 `_ci/search-index.js` 本地检索、`build --out` 原子替换与 `go/types` 精确写盘守卫，Codex 5 轮 29 项清零，双仓实测与 DoD-3/4 全绿（`83824b9`）。
-- [ ] `m2_user_accept_and_m3_gate`：待用户实际体验 M1+M2 伴生站效果后，拍板是否追加 M3（Go 原生 `check`/`init`）与 M4（统一 Skill）节点。
+### M3 活跃任务（详见 [docs/tasks/m3-check-and-init.md](tasks/m3-check-and-init.md)）
+- **M3 原生守卫与冷启动**（待新建 Claude Code 会话后发起协作任务）：拆为 `m3_align_spec` → M3-A（`internal/guard` 配置/布局/TREE/断链/预算 + 审查）→ M3-B（状态同步/`check` CLI/Stop Hook + 审查）→ M3-C（`internal/scaffold` 嵌入式骨架/`init` CLI + 审查）→ `m3_verify`（四仓只读对拍）→ `m3_user_accept_and_m4_gate`。
 
 ---
 
