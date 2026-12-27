@@ -50,7 +50,7 @@ func TestImagesAreCheckedByContent(t *testing.T) {
 		wants(t, "正文", out["docs/a.html"], `<img src="../docs/ui/`+name+`"`)
 	}
 	for name, data := range out {
-		if path.Ext(name) != ".html" && valid[path.Base(name)] == "" {
+		if path.Ext(name) != ".html" && !strings.HasPrefix(name, "_ci/") && valid[path.Base(name)] == "" {
 			t.Errorf("伪图片 %s 进入了产物", name)
 		}
 		lacks(t, name, data, marker)
@@ -138,7 +138,7 @@ func TestUnnumberedADRStaysReachable(t *testing.T) {
 
 func TestMilestoneLinkTargetsTheRightHeading(t *testing.T) {
 	out := build(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n- **正在进行**：x\n\n### 里程碑总览说明\n\n## 2. **里程碑总览**\n\n| 名 | 状态 |\n| - | - |\n| a | DONE |\n"})
-	wants(t, "首页", out["index.html"], `href="docs/PROGRESS.html#2-%E9%87%8C%E7%A8%8B%E7%A2%91%E6%80%BB%E8%A7%88">完整表格</a>`)
+	wants(t, "首页", out["index.html"], `href="docs/PROGRESS.html#2-%E9%87%8C%E7%A8%8B%E7%A2%91%E6%80%BB%E8%A7%88">完整表格{arrow}</a>`)
 }
 
 func TestMilestoneGroupsFoldOnlyFinishedOnes(t *testing.T) {

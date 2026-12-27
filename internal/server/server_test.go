@@ -447,6 +447,44 @@ func TestIdenticalOutputDoesNotRefreshBrowsers(t *testing.T) {
 	}
 }
 
+// 页面要带上发送它的那个版本，浏览器才能判断自己是否过期；取页与推送必须出自同一份状态。
+func TestPagesCarryTheVersionTheyWereServedFrom(t *testing.T) {
+	const head = "<!DOCTYPE html>\n<html lang=\"zh-CN\" data-dev"
+	f := &fake{snap: "1", page: head + ">甲 " + head + ">"}
+	url, _ := start(t, f)
+	events, cancel := subscribe(t, url)
+	defer cancel()
+	stamped := func(e event, text string) string {
+		return head + ` data-version="` + e.Version + `">` + text + " " + head + ">" // 只标开头，不动正文
+	}
+	first := next(t, events)
+	if _, body := get(t, url+"/"); body != stamped(first, "甲") {
+		t.Errorf("首版页面 = %s", body)
+	}
+	res, err := (&http.Client{Timeout: 5 * time.Second}).Head(url + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if want := int64(len(stamped(first, "甲"))); res.ContentLength != want {
+		t.Errorf("HEAD 的长度 = %d，应与正文一致，为 %d", res.ContentLength, want)
+	}
+
+	f.set(func(f *fake) { f.snap, f.err = "2", errors.New("坏了") })
+	if e := next(t, events); e.Error == "" || e.Version != first.Version {
+		t.Errorf("只报错时版本不应变化: %+v，原为 %+v", e, first)
+	}
+	if _, body := get(t, url+"/"); body != stamped(first, "甲") {
+		t.Errorf("只报错时页面不应变化: %s", body)
+	}
+
+	f.set(func(f *fake) { f.snap, f.err, f.page = "3", nil, head+">乙 "+head+">" })
+	second := next(t, events)
+	if _, body := get(t, url+"/"); second.Version == first.Version || body != stamped(second, "乙") {
+		t.Errorf("重建后 %+v 的页面 = %s", second, body)
+	}
+}
+
 func TestConcurrentReadersDuringRebuildsAndShutdownLeaksNothing(t *testing.T) {
 	http.DefaultClient.CloseIdleConnections()
 	before := runtime.NumGoroutine()

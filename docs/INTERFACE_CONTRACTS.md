@@ -10,9 +10,9 @@
 | :--- | :--- | :--- |
 | CLI 命令与退出码 | `cmd/context-infra`（已落盘） | 解析参数、路由子命令与退出码，含 `TestPackageBoundaries` DAG 守卫 |
 | 仓库扫描与语义模型 | `internal/model`（已落盘） | `Scan(*os.Root, name) -> Site`：只读扫描与共享 Goldmark AST 行内/引用解析，严禁 renderer、`html/template`、`net/http` |
-| 渲染与静态产物生成 | `internal/render`（M1 后端已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物 |
-| 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + SSE |
-| 嵌入式本地资产 | `internal/assets`（M1） | 仅暴露 `embed.FS`（CSS/JS/gzipped `mermaid@11.17.2` 与 LICENSE），零外网 |
+| 渲染与静态产物生成 | `internal/render`（M1 已落盘） | `Render(Site, *os.Root, Options) -> map[relPath][]byte`：`dev` 与 `build` 共用唯一产物（含按需解压资产并隔离副本） |
+| 本地预览与热更新 | `internal/server`（已落盘） | 仅接收 `Snapshot`/`Build` 回调，回环监听 + `Host` 防重绑定 + 500ms 双快照轮询 + 同源 `data-version` 注入 + SSE |
+| 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
 | 机械守卫与冷启动 | `internal/guard` / `internal/scaffold`（M3 门控） | 100% 兼容 `.docguard.json`，M2 伴生站验收后再拍板启动 |
 | 统一 Agent Skill | `skills/context-infra`（M4 门控） | 承接升级 `repo-contracts-guard`，M2 验收后再拍板启动 |
 
@@ -46,7 +46,7 @@
 | 表格徽章与排版 | 仅匹配表格**整格**（去强调/反引号/emoji，允许尾随 ` by ADR-NNNN` 或全角括号说明）；按列正文最长字符数标 `data-col="short\|long"`（>22 字为 `long`）；Mermaid 缩放 `<70%` 默认原始大小横滚 | 不匹配句中词与列表正文；原始 HTML 仅放行 `<br>`/`<br/>`，其余转义；渲染层兼容中文引号/括号紧贴 `**` 加粗失效问题（不改源文档） |
 
 ### 3.2 路由、锚点与 6 类链接分流表
-- **站点路由与资产命名**：首页 `index.html`；多文档 Tab 总览状态表放根级 `<tab>.html`（`core`/`tasks`/`specs`/`arch`/`adr`/`ops`/`cold`），`ideas` 直出 `docs/IDEAS.md` 对应页面；详情页保留源相对路径并将 `.md` 替换为 `.html`（如 `docs/specs/x.md` → `docs/specs/x.html`）；框架资产集中于 `_ci/`（无 Mermaid 图时不生成 Mermaid 文件）。
+- **站点路由与资产命名**：首页 `index.html`；多文档 Tab 总览状态表放根级 `<tab>.html`（`core`/`tasks`/`specs`/`arch`/`adr`/`ops`/`cold`），`ideas` 直出 `docs/IDEAS.md` 且刻意不设右侧大纲以给宽表留全宽；详情页源路径 `.md`→`.html`；资产放 `_ci/`，含 Mermaid 图时同出 `_ci/mermaid.min.js` 与 `_ci/mermaid.LICENSE`。
 - **标题锚点规则**：按 GitHub 规则生成（小写、保留中文/Unicode 字母数字与连字符、去标点、全部 Unicode 空白 `unicode.IsSpace` 转 `-`、同页重名追加 `-1` / `-2`），断链测试同步校验锚点存在性。
 
 | 链接类别 | 处理方式 | 安全与 0 断链不变量 |
@@ -62,7 +62,8 @@
 
 ## 4. 已冻结前端接口、搜索契约（M2）与安全不变量
 - **已冻结前端骨架 DOM（M1 风格拍板）**：框架 `.topbar/.brand/.tabs/.tab/.tab-count/.shell[data-toc]/.side/.side-link/.side-dot/.page/.toc`，总览 `.lead/.tile/.tally/.board[data-cols=doc|adr]/.row/.fold`，首页 `.glance-card[data-kind][data-need]/.stages/.stage/.panel/.entry`。
-- **已冻结前端组件与状态**：正文 `.sheet/.sheet-bar/.prose/.raw/.table/.path-chip/.code/.diagram/.notice/.cold-note/.pill[data-tone]`，状态 `html[data-theme]`（键 `ci-theme`）、`body[data-open=side|toc]`、`body[data-view=read|raw]`；内联 SVG sprite（`<use href="#i-...">`），禁带样稿 `.proto`/`data-proto-missing`。
+- **已冻结前端组件与状态**：正文 `.sheet/.sheet-bar/.prose/.raw/.table/.path-chip/.code/.diagram/.notice/.cold-note/.pill[data-tone]`，状态 `html[data-theme]`（键 `ci-theme`）、`body[data-open=side|toc]`、`body[data-view=read|raw]`；内联 SVG sprite 用 `#i-:名称`、图表用 `Diagram-N`、主区用 `ci:content` 防撞名；禁带 `.proto`/`data-proto-missing`。
+- **`dev` 热更新协议**：`server` 发送 `.html` 时从同一 `state` 注入 `data-version`；前端仅在 `data-dev` 存在且标签页可见时连 `/_ci/events`（后台断开、切回重连核对版本，避 6 连接限制），版本变动保存阅读态与滚动位置刷新，报错显 `.notice`。
 - **检索索引载体（M2）**：输出为普通脚本 `_ci/search-index.js`（挂载全局数据对象，不用 `fetch` 或 ES module，确保 `file://` 可用）；含页路径、标题、栏目、冷热标签、章节标题与锚点、归一化正文文本与 `TREE.md` 顺序权重。
 - **检索与排序契约（M2）**：按空格分词全命中（大小写不敏感，中文词零命中时二元组兜底）；固定 5 档（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`），**同档内热区优先**，再按 `TREE.md` 顺序。
 - **`build --out` 防误删契约**：`--out` 必填；解析全部软链后拒绝目标仓根及其任意子路径；仅允许目标目录不存在、为空或根目录含 `.context-infra-site` 标记文件；先写同级临时目录全量成功后再原子替换目标目录。

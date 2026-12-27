@@ -1,12 +1,15 @@
 package model
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yuin/goldmark/ast"
 )
 
 // repo 在临时目录写入文件并返回限定在其中的 os.Root。
@@ -299,6 +302,111 @@ func TestVersionFallsBackToProgress(t *testing.T) {
 	}
 }
 
+// outline 逐行列出语法树中的块，按层级缩进，并附可见文字与代码原文。
+func outline(n ast.Node, source []byte) string {
+	var b strings.Builder
+	indent := "\n"
+	ast.Walk(n, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		switch {
+		case n.Type() == ast.TypeInline:
+			return ast.WalkSkipChildren, nil
+		case !entering:
+			indent = indent[:len(indent)-1]
+			return ast.WalkContinue, nil
+		}
+		indent += " "
+		b.WriteString(indent + n.Kind().String())
+		switch n.Kind() {
+		case ast.KindFencedCodeBlock, ast.KindCodeBlock:
+			fmt.Fprintf(&b, " %q", n.Lines().Value(source))
+		case ast.KindParagraph, ast.KindTextBlock, ast.KindHeading:
+			fmt.Fprintf(&b, " %q", PlainText(n, source))
+		}
+		return ast.WalkContinue, nil
+	})
+	return b.String()
+}
+
+func outlineOf(md string) string { return outline(new(Doc).Parse(md), []byte(md)) }
+
+// 卡片内容的结构须与去掉条目自身缩进后的写法一致。
+func TestOverviewItemBody(t *testing.T) {
+	for md, want := range map[string]string{
+		"- **标**：值\n  续\n懒续\n":                          "值\n续\n懒续\n",
+		"-   **标**：\n    1. 甲\n       - 乙\n":            "\n1. 甲\n   - 乙\n",
+		"- **标**：\n\t1. 甲\n\t\t- 乙\n":                   "\n  1. 甲\n      - 乙\n",             // 制表符按原来的列位换算，乙仍是甲的子项
+		"- **标**：\n  -\t甲\n\n    乙\n":                   "\n- 甲\n\n乙\n",                      // 记号后是制表符时，Goldmark 把乙归到外层条目，与正文页相同
+		"- **标**：\n\t```\n\t\t甲\n    \n\t乙\t丙\n\t```\n": "\n  ```\n  \t甲\n\n  乙\t丙\n  ```\n", // 代码里的制表符不动，空白行不留空格
+		"- **标**：\n      暂无\n      更多\n":                "\n暂无\n    更多\n",                    // 标签后的续行缩进再深也不是代码
+		"- **标**：\n      ```\n":                         "\n&#96;``\n",                       // 也不是围栏
+		"- **标**：\n      [a]: b\n":                      "\n&#91;a]: b\n",
+		"- **标**：\n  ```\n  甲\n":                        "\n```\n甲\n", // 围栏没有闭合
+		"- **标**：\r\n      \t\r    \n":                  "\n\n",       // 只有空白与孤立回车
+		"- **标**：\n  ```\n  　\n  ```\n":                 "\n```\n　\n```\n",
+		"- **标**：值\n\n      甲:\n      \t乙\t丙\n":         "值\n\n    甲:\n    \t乙\t丙\n", // 缩进代码同样只去掉列表的缩进
+		"- **标**：值\n\n\t\t甲:\n\t\t\t乙\t丙\n":             "值\n\n      甲:\n      \t乙\t丙\n",
+		"- **标**：值\n      续\n":                          "值\n    续\n",
+		"- **标**：\n      甲\n  | - |\n":                  "\n甲\n| - |\n", // 续行成了表头
+		"- **标**：\n  2. 甲\n":                            "\n&#50;. 甲\n", // 不从 1 开始的编号不能打断段落
+	} {
+		o := scan(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n" + md}).Cockpit.Overview
+		if len(o.Items) != 1 {
+			t.Errorf("%q 应得到一项: %+v", md, o.Items)
+		} else if got, want := outline(o.Items[0].Body, o.Source), outlineOf(want); got != want {
+			t.Errorf("%q\n got %s\nwant %s", md, got, want)
+		}
+	}
+	for _, md := range []string{"-     **标**：缩进代码\n", " - **标**：前有缩进\n", "1. **标**：有序\n", "```\n- **标**：在代码里\n```\n", "- **标**：在 | 表头\n  | - | - |\n"} {
+		o := scan(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n" + md}).Cockpit.Overview
+		if got := outline(o.Rest, o.Source); len(o.Items) != 0 || got != outlineOf(md) {
+			t.Errorf("%q 应原样保留: %+v %s", md, o.Items, got)
+		}
+	}
+}
+
+// 摘出的代码须与整篇解析的结果逐字相同。这里穷举围栏、正文与列表缩进中空格和制表符的组合。
+func TestOverviewCodeMatchesWholeDocument(t *testing.T) {
+	codes := func(source []byte, roots ...ast.Node) (out []string) {
+		for _, root := range roots {
+			ast.Walk(root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+				if entering && (n.Kind() == ast.KindFencedCodeBlock || n.Kind() == ast.KindCodeBlock) {
+					out = append(out, string(n.Lines().Value(source)))
+				}
+				return ast.WalkContinue, nil
+			})
+		}
+		slices.Sort(out) // 卡片与其余内容分开存放，先后不同
+		return out
+	}
+	indents := []string{"", " ", "  ", "   ", "    ", "      ", "\t", " \t", "  \t", "   \t", "\t ", "\t\t", "  \t\t"}
+	total := 0
+	for _, item := range []string{"- **标**：值", "-\t**标**：", "- **标**：\n  1. 甲", "- 普通"} {
+		for _, fence := range append(indents, "无围栏") {
+			for _, indent := range indents {
+				md := "## 驾驶舱速览\n" + item + "\n\n" + indent + "build:\n" + indent + "\techo\n" + indent + "x\ty\n"
+				if fence != "无围栏" {
+					md = strings.Replace(md, "\n\n", "\n\n"+fence+"~~~\n", 1) + fence + "~~~\n"
+				}
+				for _, md := range []string{md, strings.ReplaceAll(md, "\n", "\r\n"), strings.TrimSuffix(md, "\n")} {
+					d := newDoc("docs/PROGRESS.md", md)
+					o := readCockpit(d).Overview
+					roots := []ast.Node{o.Rest}
+					for _, it := range o.Items {
+						roots = append(roots, it.Body)
+					}
+					got, want := codes(o.Source, roots...), codes([]byte(md), d.Parse(md))
+					if total += len(want); !slices.Equal(got, want) {
+						t.Errorf("%q\n got %q\nwant %q", md, got, want)
+					}
+				}
+			}
+		}
+	}
+	if total < 1500 {
+		t.Errorf("只比较了 %d 段代码", total)
+	}
+}
+
 func TestCockpit(t *testing.T) {
 	site := scan(t, map[string]string{"docs/PROGRESS.md": `# P
 ## 驾驶舱速览（10 秒看清全局）
@@ -331,18 +439,23 @@ func TestCockpit(t *testing.T) {
 | 不取 | DONE |
 `})
 	o := site.Cockpit.Overview
-	if o == nil || o.Note != "10 秒看清全局" || o.Rest != "> 额外提示" || len(o.Items) != 5 {
+	if o == nil || o.Note != "10 秒看清全局" || outline(o.Rest, o.Source) != outlineOf("> 额外提示\n") || len(o.Items) != 5 {
 		t.Fatalf("overview = %+v", o)
 	}
-	want := []OverviewItem{
-		{"当前版本与运行态", "version", "`v0.1`\n续行", false},
-		{"正在进行（AI 在干啥）", "now", "M1\n懒续行", false},
-		{"等我介入（待拍板 / 待验收）", "need", "1. 验收 [任务](tasks/a.md)\n2. 审阅", true},
-		{"全景快捷入口", "links", "[宪章](CORE.md)", false},
-		{"其他", "other", "说明", false},
-	}
-	if !slices.Equal(o.Items, want) {
-		t.Errorf("items = %+v", o.Items)
+	for i, want := range []struct {
+		label, kind, body string
+		needAction        bool
+	}{
+		{"当前版本与运行态", "version", "`v0.1`\n续行\n", false},
+		{"正在进行（AI 在干啥）", "now", "M1\n懒续行\n", false},
+		{"等我介入（待拍板 / 待验收）", "need", "\n1. 验收 [任务](tasks/a.md)\n2. 审阅\n\n", true},
+		{"全景快捷入口", "links", "[宪章](CORE.md)\n", false},
+		{"其他", "other", "说明\n\n", false},
+	} {
+		it := o.Items[i]
+		if it.Label != want.label || it.Kind != want.kind || it.NeedAction != want.needAction || outline(it.Body, o.Source) != outlineOf(want.body) {
+			t.Errorf("第 %d 项 = %+v %s", i+1, it, outline(it.Body, o.Source))
+		}
 	}
 	m := site.Cockpit.Milestones
 	if m == nil || m.Heading != "2. 里程碑总览（始终保留）" || len(m.Items) != 2 {
@@ -367,6 +480,37 @@ func TestNeedsAction(t *testing.T) {
 		if got := needsAction(new(Doc).plain(body)); got != want {
 			t.Errorf("%q: %v", body, got)
 		}
+	}
+}
+
+// 相邻的块之间要隔开，「无」与下一块开头的「法」才不会连成「无法」。
+func TestNeedsActionSeparatesBlocks(t *testing.T) {
+	for _, md := range []string{"无\n  - 法务已确认", "无\n\n  法务已确认", "\n  1. 无\n  2. 法务已确认"} {
+		o := scan(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n- **等我介入**：" + md}).Cockpit.Overview
+		if len(o.Items) != 1 || o.Items[0].NeedAction {
+			t.Errorf("%q 应无需介入: %+v", md, o.Items)
+		}
+	}
+}
+
+// 求助内容可能写在代码块里，不能只看代码之外的文字；代码按原文读取，不还原实体与转义。
+func TestNeedsActionReadsCode(t *testing.T) {
+	for md, want := range map[string]bool{
+		"\n  ~~~text\n  无法登录，请授权\n  ~~~\n  暂无替代方案\n": true,
+		"\n\n      无法登录，请授权\n\n  暂无替代方案\n":           true,
+		"\n  > ~~~\n  > 无法登录\n  > ~~~\n\n  暂无替代方案\n": true,
+		"\n  ~~~\n  暂无\n  ~~~\n  稍后再看\n":             false,
+		"无\n  ~~~\n  法务已确认\n  ~~~\n":                 false,
+		"\n  ~~~\n  &#26080;\n  ~~~\n":               true, // 还原后是「无」
+	} {
+		o := scan(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n- **等我介入**：" + md}).Cockpit.Overview
+		if len(o.Items) != 1 || o.Items[0].NeedAction != want {
+			t.Errorf("%q 应为 %v: %+v", md, want, o.Items)
+		}
+	}
+	const md = "甲 &amp; \\*\n\n~~~\n乙 &amp; \\*\n~~~\n\n    丙 &amp; \\*\n\n丁\n"
+	if got, want := PlainText(new(Doc).Parse(md), []byte(md)), "甲 & * 乙 &amp; \\*\n丙 &amp; \\*\n丁"; got != want {
+		t.Errorf("PlainText = %q，应为 %q", got, want)
 	}
 }
 

@@ -225,6 +225,14 @@ func TestDevEndToEnd(t *testing.T) {
 	if !slices.Equal(split(meta), split(server.CSP)) || header.Get("Content-Security-Policy") != server.CSP {
 		t.Errorf("页面与响应头的 CSP 取交集生效，两者必须一致\nmeta   %s\nheader %s", meta, server.CSP)
 	}
+	for name, want := range map[string]string{"_ci/style.css": "text/css", "_ci/app.js": "text/javascript"} {
+		if body, header := d.get(t, name); !strings.HasPrefix(header.Get("Content-Type"), want) || body == "" {
+			t.Errorf("%s 类型为 %q，%d 字节", name, header.Get("Content-Type"), len(body))
+		}
+	}
+	if script, _ := d.get(t, "_ci/app.js"); !strings.Contains(script, "EventSource('"+server.EventsPath+"')") {
+		t.Errorf("脚本应连接 %s", server.EventsPath)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -235,6 +243,9 @@ func TestDevEndToEnd(t *testing.T) {
 	first, err := next()
 	if err != nil || first.Version == "" || first.Error != "" {
 		t.Fatalf("首个事件 = %+v %v", first, err)
+	}
+	if !strings.HasPrefix(page, "<!DOCTYPE html>\n<html lang=\"zh-CN\" data-dev data-version=\""+first.Version+"\">\n") {
+		t.Errorf("dev 页面应启用热更新，并带上与推送一致的版本 %s: %.120s", first.Version, page)
 	}
 	if err := os.WriteFile(filepath.Join(repo, "docs/a.md"), []byte("# 新标题"), 0o644); err != nil { // 与旧内容等长
 		t.Fatal(err)

@@ -63,6 +63,7 @@
 | `cmd/` | 可执行命令根目录（含主 CLI 入口 `cmd/context-infra/`） |
 | `cmd/context-infra/` | `context-infra` 主 CLI 入口、退出码路由、端到端与包依赖 DAG 边界守卫测试 |
 | `internal/` | 私有核心包根目录（扫描、渲染、预览服务及后续内嵌资产与守卫） |
+| `internal/assets/` | `go:embed` 静态前端资产包（仅导出 `var FS embed.FS`：亮暗 CSS、交互 JS、gzipped `mermaid@11.17.2` 与 MIT LICENSE，零外网） |
 | `internal/model/` | 只读仓库扫描器（Go 1.24 `os.Root`）、共享 Goldmark AST 解析器、9 栏目/状态/驾驶舱与里程碑模型（严禁 HTML/renderer/`net/http`） |
 | `internal/render/` | Goldmark HTML 渲染、GitHub 中文锚点、6 类链接分流、图片内容校验与统一 `路径 → 字节` 产物生成 |
 | `internal/server/` | 本机回环 HTTP 预览服务、`Host` 头防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 |
@@ -74,7 +75,7 @@
 ```text
   cmd/context-infra (CLI) ──┬──▶ internal/server (Dev HTTP & Live Reload，零 model/render 依赖)
                             ├──▶ internal/render (Markdown / HTML / Search) ──▶ internal/model (Read-Only Scanner + AST Parser)
-                            │         └──▶ internal/assets (go:embed，M1 前端节点落盘)
+                            │         └──▶ internal/assets (go:embed，已落盘)
                             ├──▶ internal/guard  (DocGuard Engine，M3 门控)
                             └──▶ internal/scaffold (Repo Bootstrap，M3 门控)
 ```

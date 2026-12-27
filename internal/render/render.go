@@ -3,26 +3,31 @@ package render
 
 import (
 	"bytes"
+	"compress/gzip"
 	_ "embed"
 	"fmt"
 	"html/template"
+	"io"
 	"maps"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
+	"context-infra/internal/assets"
 	"context-infra/internal/model"
 )
 
 // Options 是产物的可选差异。
 type Options struct {
-	Dev bool // 在页面 CSP 中放行同源连接，供热更新使用
+	Dev bool // 预览页：放行同源连接并启用热更新
 }
 
 // Render 渲染整站。root 只用于核对链接目标与读取被引用的图片。
 func Render(site *model.Site, root *os.Root, opts Options) (map[string][]byte, error) {
-	b := &builder{site: site, root: root, out: map[string][]byte{}, images: map[string][]byte{}, csp: csp}
+	b := &builder{site: site, root: root, dev: opts.Dev, images: map[string][]byte{}, csp: csp,
+		out: map[string][]byte{assetDir + "style.css": asset("style.css"), assetDir + "app.js": asset("app.js")}}
 	if opts.Dev {
 		b.csp += "; connect-src 'self'"
 	}
@@ -41,6 +46,31 @@ func Render(site *model.Site, root *os.Root, opts Options) (map[string][]byte, e
 }
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+
+// assetDir 存放框架自带的资产，与仓库内容分开。
+const assetDir = "_ci/"
+
+// asset 返回内嵌资产的一份副本。
+func asset(name string) []byte {
+	body, err := assets.FS.ReadFile(name)
+	if err != nil {
+		panic(err) // 内嵌数据在编译时就已确定
+	}
+	return body
+}
+
+// mermaid 是解压后的图表组件，约 3.5 MB，首次用到时才解压。
+var mermaid = sync.OnceValue(func() string {
+	var js strings.Builder
+	r, err := gzip.NewReader(bytes.NewReader(asset("mermaid.min.js.gz")))
+	if err == nil {
+		_, err = io.Copy(&js, r)
+	}
+	if err != nil {
+		panic(err)
+	}
+	return js.String()
+})
 
 // sections 是各栏目的短名与一句话说明。
 var sections = map[model.Section]struct{ name, about string }{
@@ -79,8 +109,9 @@ type builder struct {
 	site   *model.Site
 	root   *os.Root
 	csp    string
+	dev    bool
 	nav    []tab
-	out    map[string][]byte // 生成的页面
+	out    map[string][]byte // 生成的页面与框架资产
 	images map[string][]byte // 已核对过内容的仓内图片；与页面分开存放，以免互相误认
 	err    error             // 首个错误，非空时整站作废
 
@@ -96,13 +127,15 @@ func (b *builder) fail(what, name string, err error) {
 // 以下是模板数据。
 type (
 	page struct {
-		CSP, Title string
-		Site       *model.Site
-		Home       string
-		Tabs       []tab
-		Name       string // 当前栏目短名
-		Side       [][]link
-		TOC        []tocItem
+		CSP, Title   string
+		Dev, Mermaid bool // 是否启用热更新；本页是否含图表
+		Site         *model.Site
+		Home, Assets string // 首页与资产目录的相对地址
+		Tabs         []tab
+		Section      model.Section
+		Name         string // 当前栏目短名
+		Side         [][]link
+		TOC          []tocItem
 
 		// 正文由以下部分按需组成
 		Lead   *lead
@@ -122,7 +155,8 @@ type (
 	}
 	link struct {
 		Href, Text, Path string
-		Tone             model.Tone // 空值表示不画状态圆点
+		Icon             string // 为空时画状态圆点
+		Tone             model.Tone
 		Current          bool
 	}
 	tocItem struct {
@@ -143,6 +177,8 @@ type (
 	card struct {
 		Kind, Title, Label string
 		Need               string // yes / no，仅「等我介入」有值
+		Icon               string
+		Tone               model.Tone // 图标底片的颜色，为空时不垫底片
 		Count              int
 		Body               template.HTML
 	}
@@ -173,11 +209,12 @@ type (
 	}
 	sheet struct {
 		Doc    *model.Doc
-		Status model.Status
+		Status *model.Status // 想法收件箱已有计数条，不显示
 		Cold   bool
 		Body   template.HTML
 	}
 	panel struct {
+		Section           model.Section
 		Name, More, Empty string
 		Count             int
 		Rows              []row
@@ -187,7 +224,12 @@ type (
 //go:embed page.tmpl
 var pageSource string
 
-var pageTemplate = template.Must(template.New("page").Parse(pageSource))
+var pageTemplate = template.Must(template.New("page").Funcs(template.FuncMap{"icon": icon}).Parse(pageSource))
+
+// icon 引用页内图标，图形定义在 page.tmpl 末尾。
+func icon(name any, class ...string) template.HTML {
+	return template.HTML(fmt.Sprintf(`<svg class="%s" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-:%s"/></svg>`, strings.Join(append([]string{"i"}, class...), " "), name))
+}
 
 // navigation 列出有内容的栏目；驾驶舱始终保留。
 func (b *builder) navigation() []tab {
@@ -208,8 +250,11 @@ func (b *builder) navigation() []tab {
 
 // write 补齐公共框架并输出一页。
 func (b *builder) write(name string, s model.Section, p page) {
-	p.CSP, p.Site, p.Name = b.csp, b.site, sections[s].name
-	p.Home = relative(name, "index.html", "")
+	p.CSP, p.Dev, p.Site, p.Section, p.Name = b.csp, b.dev, b.site, s, sections[s].name
+	p.Home, p.Assets = relative(name, "index.html", ""), relative(name, assetDir, "")
+	if p.Mermaid && b.out[assetDir+"mermaid.min.js"] == nil { // 图表组件很大，用到才随站提供，且只备一份
+		b.out[assetDir+"mermaid.min.js"], b.out[assetDir+"mermaid.LICENSE"] = []byte(mermaid()), asset("mermaid.LICENSE")
+	}
 	for _, t := range b.nav {
 		t.Current, t.Href = t.Section == s, relative(name, t.Href, "")
 		p.Tabs = append(p.Tabs, t)
@@ -224,28 +269,28 @@ func (b *builder) write(name string, s model.Section, p page) {
 
 // side 是当前栏目的左栏目录，分组之间画分隔线。
 func (b *builder) side(page string, s model.Section) [][]link {
-	item := func(to, text, src string, tone model.Tone) link {
-		return link{relative(page, to, ""), text, src, tone, to == page}
+	item := func(to, text, src, icon string, tone model.Tone) link {
+		return link{relative(page, to, ""), text, src, icon, tone, to == page}
 	}
 	var docs []link
 	for _, d := range b.site.In(s) {
-		text, tone := d.Title, d.StatusIn(s).Tone
-		if name, ok := map[string]string{
-			progressPath: "完整进度", "docs/TREE.md": "全仓索引", readmePath: "项目简介", "docs/IDEAS.md": "想法收件箱",
-		}[d.Path]; ok {
-			text, tone = name, ""
+		known, ok := map[string]struct{ text, icon string }{
+			progressPath: {"完整进度", "activity"}, "docs/TREE.md": {"全仓索引", "grid"}, readmePath: {"项目简介", "specs"}, "docs/IDEAS.md": {"想法收件箱", "ideas"},
+		}[d.Path]
+		if !ok {
+			known.text = d.Title
 		}
-		docs = append(docs, item(route(d.Path), text, d.Path, tone))
+		docs = append(docs, item(route(d.Path), known.text, d.Path, known.icon, d.StatusIn(s).Tone))
 	}
 	switch s {
 	case model.Home:
-		return [][]link{append([]link{item("index.html", "首页", "", "")}, docs...)}
+		return [][]link{append([]link{item("index.html", "首页", "", "home", "")}, docs...)}
 	case model.Ideas:
 		return [][]link{docs}
 	}
-	groups := [][]link{{item(tabRoute(s), "总览", "", "")}, docs}
+	groups := [][]link{{item(tabRoute(s), "总览", "", "grid", "")}, docs}
 	if s == model.ADR && b.site.Doc(adrIndexPath) != nil {
-		groups = append(groups, []link{item(route(adrIndexPath), "决策索引原文", adrIndexPath, "")})
+		groups = append(groups, []link{item(route(adrIndexPath), "决策索引原文", adrIndexPath, "adr", "")})
 	}
 	return slices.DeleteFunc(groups, func(g []link) bool { return len(g) == 0 })
 }
@@ -255,6 +300,7 @@ func (b *builder) document(d *model.Doc) {
 	name := route(d.Path)
 	a := b.article(d, name)
 	p := page{Title: d.Title, Sheet: b.sheet(a, d)}
+	p.Mermaid = a.diagrams // 渲染正文之后才知道
 	if d.Section == model.Ideas {
 		p.Title = sections[model.Ideas].name
 		p.Lead = &lead{Title: p.Title, About: sections[model.Ideas].about}
@@ -271,7 +317,12 @@ func (b *builder) document(d *model.Doc) {
 }
 
 func (b *builder) sheet(a *article, d *model.Doc) *sheet {
-	return &sheet{Doc: d, Status: d.StatusIn(d.Section), Cold: d.Cold, Body: a.render(d.Body)}
+	s := &sheet{Doc: d, Cold: d.Cold, Body: a.render(d.Body)}
+	if d.Section != model.Ideas {
+		status := d.StatusIn(d.Section)
+		s.Status = &status
+	}
+	return s
 }
 
 func (a *article) toc() []tocItem {
@@ -366,8 +417,8 @@ func (b *builder) home() {
 	case cockpit.Overview != nil:
 		a.excerpt = true
 		p.Lead.Title, p.Lead.About = "驾驶舱速览", cockpit.Overview.Note
-		p.Glance = a.glance(cockpit.Overview.Items)
-		p.Rest = a.render(cockpit.Overview.Rest)
+		p.Glance = a.glance(cockpit.Overview)
+		p.Rest = a.renderNode(cockpit.Overview.Rest, cockpit.Overview.Source)
 		if cockpit.Milestones != nil {
 			p.Stages = a.stages(cockpit.Milestones)
 		}
@@ -388,6 +439,7 @@ func (b *builder) home() {
 			p.Panels = append(p.Panels, b.panel(t.Section, t.Name))
 		}
 	}
+	p.Mermaid = a.diagrams
 	b.write(name, model.Home, p)
 }
 
@@ -397,7 +449,7 @@ func (b *builder) panel(s model.Section, name string) panel {
 	if s == model.ADR {
 		docs = b.site.Decisions()
 	}
-	p := panel{Name: name, Count: len(docs), Empty: emptyText[s], Rows: b.rows(docs[:min(3, len(docs))], s, "index.html")}
+	p := panel{Section: s, Name: name, Count: len(docs), Empty: emptyText[s], Rows: b.rows(docs[:min(3, len(docs))], s, "index.html")}
 	if len(docs) > 0 {
 		p.More = tabRoute(s)
 	}
@@ -405,16 +457,22 @@ func (b *builder) panel(s model.Section, name string) panel {
 }
 
 // glance 按「等我介入、版本、正在进行、其余」排列速览卡片。
-func (a *article) glance(items []model.OverviewItem) []card {
+func (a *article) glance(o *model.Overview) []card {
 	var out []card
-	for _, it := range items {
+	for _, it := range o.Items {
 		title, _, _ := strings.Cut(it.Label, "（")
-		c := card{Kind: it.Kind, Title: title, Label: it.Label, Body: a.inline(it.Body)}
-		if it.Kind == "need" {
-			c.Need = "no"
-			if it.NeedAction {
-				c.Need, c.Count = "yes", a.steps
-			}
+		c := card{Kind: it.Kind, Title: title, Label: it.Label, Body: inline(a.renderNode(it.Body, o.Source)), Icon: "link", Tone: model.None}
+		switch {
+		case it.NeedAction:
+			c.Need, c.Count, c.Icon, c.Tone = "yes", a.steps, "hand", model.Attn
+		case it.Kind == "need":
+			c.Need, c.Icon, c.Tone = "no", "check", model.Done
+		case it.Kind == "now":
+			c.Icon, c.Tone = "activity", model.Progress
+		case it.Kind == "version":
+			c.Icon = "tag"
+		case it.Kind == "links":
+			c.Tone = ""
 		}
 		out = append(out, c)
 	}
@@ -429,7 +487,7 @@ func (a *article) stages(m *model.Milestones) *stages {
 		g := stageGroup{Name: o.name, Tone: o.tone, Open: o.tone != model.Done && o.tone != model.Over}
 		for _, it := range m.Items {
 			if it.Status.Tone == o.tone {
-				g.Items = append(g.Items, stage{it.Name, a.inline(it.Note)})
+				g.Items = append(g.Items, stage{it.Name, inline(a.render(it.Note))})
 			}
 		}
 		if len(g.Items) > 0 {

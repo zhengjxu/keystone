@@ -87,8 +87,13 @@ func PlainText(n ast.Node, source []byte) string {
 				b.WriteByte(' ')
 			case *ast.AutoLink:
 				b.Write(c.Label(source))
+			case *ast.FencedCodeBlock, *ast.CodeBlock: // 代码没有子节点，原文自带换行
+				b.Write(c.Lines().Value(source))
 			default:
 				walk(c)
+				if c.Type() == ast.TypeBlock {
+					b.WriteByte(' ')
+				}
 			}
 		}
 	}

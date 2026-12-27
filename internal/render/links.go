@@ -157,7 +157,7 @@ func (t target) tags(title string) (open, close string) {
 		return fmt.Sprintf(`<a href="%s" target="_blank" rel="noreferrer"%s>`, esc(t.href), attr), "</a>"
 	case toPath:
 		p := esc(t.href)
-		return fmt.Sprintf(`<button type="button" class="path-chip" data-copy="%s" title="%s（点击复制路径）">`, p, p), "</button>"
+		return fmt.Sprintf(`<button type="button" class="path-chip" data-copy="%s" title="%s（点击复制路径）">`, p, p), string(icon("copy")) + "</button>"
 	case toDenied:
 		return `<span class="path-denied" title="链接指向仓库之外或协议不受支持，已停用">`, "</span>"
 	}

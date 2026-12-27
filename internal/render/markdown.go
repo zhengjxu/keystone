@@ -32,8 +32,10 @@ type article struct {
 	page     string     // 输出页路径
 	excerpt  bool       // 只摘录了源文档的片段：#锚点 指向源文档页，而不是本页
 	outline  []heading
-	steps    int // 顶层列表的条目数
+	steps    int  // 顶层列表的条目数
+	diagrams bool // 含有图表
 	slugs    map[string]int
+	anchor   string // 当前标题的锚点
 	longCols []bool // 当前表格各列是否为长列
 }
 
@@ -41,9 +43,9 @@ func (b *builder) article(doc *model.Doc, page string) *article {
 	return &article{builder: b, doc: doc, page: page, slugs: map[string]int{}}
 }
 
-func (a *article) render(md string) template.HTML {
-	source := []byte(md)
-	doc := a.doc.Parse(md)
+func (a *article) render(md string) template.HTML { return a.renderNode(a.doc.Parse(md), []byte(md)) }
+
+func (a *article) renderNode(doc ast.Node, source []byte) template.HTML {
 	a.steps = 0
 	for n := doc.FirstChild(); n != nil; n = n.NextSibling() {
 		if n.Kind() == ast.KindList {
@@ -64,18 +66,18 @@ func (a *article) render(md string) template.HTML {
 	return template.HTML(out.String())
 }
 
-// inline 同 render，但只有一个段落时去掉外层 <p>，用于卡片与清单。
-func (a *article) inline(md string) template.HTML {
-	out := string(a.render(md))
-	if body, ok := strings.CutPrefix(out, "<p>"); ok {
+// inline 在内容只有一个段落时去掉外层 <p>，用于卡片与清单。
+func inline(out template.HTML) template.HTML {
+	if body, ok := strings.CutPrefix(string(out), "<p>"); ok {
 		if body, ok = strings.CutSuffix(body, "</p>\n"); ok && !strings.Contains(body, "<p>") {
 			return template.HTML(body)
 		}
 	}
-	return template.HTML(out)
+	return out
 }
 
 // RegisterFuncs 只接管需要改写的节点，其余沿用 Goldmark 默认输出。
+// 速览的节点由各次渲染共享，这些函数只能读：状态记在 article 上，不写回节点。
 func (a *article) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindHeading, a.heading)
 	reg.Register(ast.KindCodeBlock, a.code)
@@ -90,23 +92,22 @@ func (a *article) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 func (a *article) heading(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	n := node.(*ast.Heading)
 	if !entering {
-		if id, ok := n.AttributeString("id"); ok && n.Level > 1 {
-			fmt.Fprintf(w, `<a class="anchor" href="%s" aria-label="本节链接">#</a>`, esc(relative("", "", id.(string))))
+		if a.anchor != "" && n.Level > 1 {
+			fmt.Fprintf(w, `<a class="anchor" href="%s" aria-label="本节链接">#</a>`, esc(relative("", "", a.anchor)))
 		}
 		fmt.Fprintf(w, "</h%d>\n", n.Level)
 		return ast.WalkContinue, nil
 	}
 	title := model.PlainText(n, source)
-	id := a.slug(title)
-	if id == "" { // 标题只有标点或 emoji，GitHub 同样不给锚点
+	a.anchor = a.slug(title)
+	if a.anchor == "" { // 标题只有标点或 emoji，GitHub 同样不给锚点
 		fmt.Fprintf(w, "<h%d>", n.Level)
 		return ast.WalkContinue, nil
 	}
-	n.SetAttributeString("id", id)
 	if n.Level == 2 || n.Level == 3 {
-		a.outline = append(a.outline, heading{n.Level, id, title})
+		a.outline = append(a.outline, heading{n.Level, a.anchor, title})
 	}
-	fmt.Fprintf(w, `<h%d id="%s">`, n.Level, esc(id))
+	fmt.Fprintf(w, `<h%d id="%s">`, n.Level, esc(a.anchor))
 	return ast.WalkContinue, nil
 }
 
@@ -138,20 +139,27 @@ func (a *article) code(w util.BufWriter, source []byte, n ast.Node, entering boo
 		return ast.WalkContinue, nil
 	}
 	lang := ""
-	if f, ok := n.(*ast.FencedCodeBlock); ok {
-		lang = string(f.Language(source))
+	if f, ok := n.(*ast.FencedCodeBlock); ok && f.Info != nil { // f.Language 会把结果缓存进节点
+		lang, _, _ = strings.Cut(string(f.Info.Segment.Value(source)), " ")
 	}
 	body := esc(string(n.Lines().Value(source)))
 	if strings.EqualFold(lang, "mermaid") {
-		fmt.Fprintf(w, `<figure class="diagram"><figcaption><span class="lang">图表</span></figcaption>`+
-			`<p class="diagram-error" hidden></p><div class="diagram-view"></div><pre class="diagram-src">`+"\n%s</pre></figure>\n", body)
+		a.diagrams = true
+		w.WriteString(`<figure class="diagram"><figcaption><span class="lang">图表</span>` + button("diagram-size", "size", "原始大小") + button("diagram-src", "code", "查看源码") +
+			`</figcaption><p class="diagram-error" hidden></p><div class="diagram-view"></div><pre class="diagram-src" hidden>` + "\n" + body + "</pre></figure>\n")
 	} else {
 		if lang == "" {
 			lang = "纯文本"
 		}
-		fmt.Fprintf(w, `<figure class="code"><figcaption><span class="lang">%s</span></figcaption><pre><code>%s</code></pre></figure>`+"\n", esc(lang), body)
+		w.WriteString(`<figure class="code"><figcaption><span class="lang">` + esc(lang) + `</span>` + button("copy-code", "copy", "复制代码") +
+			`</figcaption><pre><code>` + body + "</code></pre></figure>\n")
 	}
 	return ast.WalkSkipChildren, nil
+}
+
+// button 是代码块与图表标题栏里的按钮，由 app.js 按 data-action 响应。
+func button(action, name, text string) string {
+	return `<button type="button" class="btn" data-action="` + action + `">` + string(icon(name)) + `<span>` + text + `</span></button>`
 }
 
 func (a *article) table(w util.BufWriter, source []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {

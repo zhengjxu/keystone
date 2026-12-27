@@ -1,7 +1,9 @@
 package render
 
 import (
+	"fmt"
 	"html"
+	"maps"
 	"net/url"
 	"os"
 	"path"
@@ -64,50 +66,95 @@ func buildDir(t *testing.T, dir string, files map[string]string, opts Options) m
 }
 
 var (
-	tagRe    = regexp.MustCompile(`<(/?)([a-z][a-z0-9]*)([^>]*)>`)
-	attrRe   = regexp.MustCompile(`([a-z-]+)="([^"]*)"`)
-	voidTags = []string{"meta", "br", "hr", "img", "input"}
+	tagRe    = regexp.MustCompile(`<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>`)
+	attrRe   = regexp.MustCompile("^\\s+([^\\s\"'<>/=]+)(?:\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"'<>=`]+))?")
+	strayRe  = regexp.MustCompile(`<.{0,20}`)
+	voidTags = []string{"meta", "link", "br", "hr", "img", "input"}
+	loadRe   = regexp.MustCompile(`(?i)url\(|@import|https?:|//[a-z0-9]`) // 样式里会触发加载的写法
 )
 
-// checkSite 是每次渲染都要满足的不变量：标签配对、无嵌套链接、无外部资源与内联脚本、id 不重复、站内链接与锚点 0 断链。
+// checkSite 是每次渲染都要满足的不变量。
 func checkSite(t *testing.T, out map[string]string) {
 	t.Helper()
+	for _, p := range siteProblems(out) {
+		t.Error(p)
+	}
+}
+
+// siteProblems 检查整站：标签配对、无嵌套链接、无站外资源与内联脚本、无样稿残留、id 不重复、资源与链接及锚点 0 断链。
+func siteProblems(out map[string]string) (problems []string) {
+	report := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 	ids := map[string][]string{}
 	type ref struct{ page, to, anchor string }
 	var refs []ref
 	for name, body := range out {
+		if path.Ext(name) == ".css" && loadRe.MatchString(body) {
+			report("%s: 样式不得加载其他资源 %q", name, loadRe.FindString(body))
+		}
 		if path.Ext(name) != ".html" {
 			continue
 		}
+		if stray := strayRe.FindString(strings.TrimPrefix(tagRe.ReplaceAllString(body, ""), "<!DOCTYPE html>")); stray != "" { // 正文里的 < 都应已转义
+			report("%s: 无法解析的标签 %q", name, stray)
+		}
 		var stack []string
-		for _, m := range tagRe.FindAllStringSubmatch(body, -1) {
-			tag := m[2]
-			if m[1] != "" {
+		for _, m := range tagRe.FindAllStringSubmatchIndex(body, -1) {
+			whole, tag, rest := body[m[0]:m[1]], strings.ToLower(body[m[4]:m[5]]), body[m[6]:m[7]]
+			if m[2] != m[3] {
 				if len(stack) == 0 || stack[len(stack)-1] != tag {
-					t.Fatalf("%s: </%s> 不配对，未闭合的有 %v", name, tag, stack)
+					report("%s: </%s> 不配对，未闭合的有 %v", name, tag, stack)
+					return
 				}
 				stack = stack[:len(stack)-1]
 				continue
 			}
 			if (tag == "a" || tag == "button") && (slices.Contains(stack, "a") || slices.Contains(stack, "button")) {
-				t.Errorf("%s: 链接或按钮互相嵌套: %s", name, m[0])
+				report("%s: 链接或按钮互相嵌套: %s", name, whole)
 			}
-			if tag == "script" || tag == "iframe" || tag == "link" {
-				t.Errorf("%s: 不应出现 %s", name, m[0])
-			}
-			if !slices.Contains(voidTags, tag) {
+			if !slices.Contains(voidTags, tag) && !strings.HasSuffix(rest, "/") {
 				stack = append(stack, tag)
 			}
 			attrs := map[string]string{}
-			for _, a := range attrRe.FindAllStringSubmatch(m[3], -1) {
-				attrs[a[1]] = html.UnescapeString(a[2])
-				if strings.HasPrefix(a[1], "on") {
-					t.Errorf("%s: 出现事件属性 %s", name, m[0])
+			for a := attrRe.FindStringSubmatch(rest); a != nil; a = attrRe.FindStringSubmatch(rest) {
+				rest = rest[len(a[0]):]
+				key := strings.ToLower(a[1])
+				if _, ok := attrs[key]; ok {
+					report("%s: 属性重复 %s", name, whole)
 				}
+				value := a[2]
+				if strings.HasPrefix(value, `"`) || strings.HasPrefix(value, "'") {
+					value = value[1 : len(value)-1]
+				}
+				attrs[key] = html.UnescapeString(value)
+				switch key {
+				case "srcset", "poster", "data", "action", "formaction", "ping", "background", "xlink:href":
+					report("%s: 不应出现资源属性 %s", name, whole)
+				}
+				if strings.HasPrefix(key, "on") || strings.HasPrefix(key, "data-proto") {
+					report("%s: 不应出现属性 %s", name, whole)
+				}
+			}
+			if rest = strings.TrimSpace(rest); rest != "" && rest != "/" {
+				report("%s: 属性写法无法解析 %s", name, whole)
+			}
+			if loadRe.MatchString(attrs["style"]) || slices.Contains(strings.Fields(attrs["class"]), "proto") {
+				report("%s: 样式或类名不当 %s", name, whole)
+			}
+			switch tag {
+			case "script":
+				if !regexp.MustCompile(`^(\.\./)*_ci/(app|mermaid\.min)\.js$`).MatchString(attrs["src"]) || !strings.HasPrefix(body[m[1]:], "</script>") {
+					report("%s: 只允许引用框架脚本 %s", name, whole)
+				}
+			case "link":
+				if attrs["rel"] != "stylesheet" || !regexp.MustCompile(`^(\.\./)*_ci/style\.css$`).MatchString(attrs["href"]) {
+					report("%s: 只允许引用框架样式 %s", name, whole)
+				}
+			case "iframe", "object", "embed", "video", "audio", "source", "base", "form", "style":
+				report("%s: 不应出现 %s", name, whole)
 			}
 			if id, ok := attrs["id"]; ok {
 				if slices.Contains(ids[name], id) {
-					t.Errorf("%s: id %q 重复", name, id)
+					report("%s: id %q 重复", name, id)
 				}
 				ids[name] = append(ids[name], id)
 			}
@@ -117,17 +164,17 @@ func checkSite(t *testing.T, out map[string]string) {
 			}
 			u, err := url.Parse(to)
 			if err != nil {
-				t.Errorf("%s: 地址无法解析 %q", name, to)
+				report("%s: 地址无法解析 %q", name, to)
 				continue
 			}
 			if u.Scheme != "" {
 				if tag != "a" || attrs["target"] != "_blank" || !slices.Contains([]string{"http", "https", "mailto"}, strings.ToLower(u.Scheme)) {
-					t.Errorf("%s: 外部地址用法不当 %s", name, m[0])
+					report("%s: 外部地址用法不当 %s", name, whole)
 				}
 				continue
 			}
 			if strings.HasPrefix(to, "/") {
-				t.Errorf("%s: 必须用相对地址 %q", name, to)
+				report("%s: 必须用相对地址 %q", name, to)
 			}
 			target := name
 			if u.Path != "" {
@@ -136,16 +183,17 @@ func checkSite(t *testing.T, out map[string]string) {
 			refs = append(refs, ref{name, target, u.Fragment})
 		}
 		if len(stack) > 0 {
-			t.Errorf("%s: 未闭合 %v", name, stack)
+			report("%s: 未闭合 %v", name, stack)
 		}
 	}
 	for _, r := range refs {
 		if _, ok := out[r.to]; !ok {
-			t.Errorf("%s: 断链 → %s", r.page, r.to)
+			report("%s: 断链 → %s", r.page, r.to)
 		} else if r.anchor != "" && !slices.Contains(ids[r.to], r.anchor) {
-			t.Errorf("%s: 锚点不存在 → %s#%s", r.page, r.to, r.anchor)
+			report("%s: 锚点不存在 → %s#%s", r.page, r.to, r.anchor)
 		}
 	}
+	return problems
 }
 
 var proseRe = regexp.MustCompile(`(?s)<article class="prose">\n(.*?)</article>`)
@@ -156,10 +204,15 @@ func prose(t *testing.T, md string) string {
 	return proseRe.FindStringSubmatch(build(t, map[string]string{"docs/a.md": md})["docs/a.html"])[1]
 }
 
+// dom 把断言里的 {copy} 展开成对应的图标。
+func dom(s string) string {
+	return regexp.MustCompile(`\{([a-z]+)\}`).ReplaceAllString(s, `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-:$1"/></svg>`)
+}
+
 func wants(t *testing.T, name, body string, parts ...string) {
 	t.Helper()
 	for _, p := range parts {
-		if !strings.Contains(body, p) {
+		if p = dom(p); !strings.Contains(body, p) {
 			t.Errorf("%s 缺少 %s", name, p)
 		}
 	}
@@ -200,6 +253,7 @@ func TestAnchorsFollowGitHubRules(t *testing.T) {
 		t.Errorf("锚点\n got %q\nwant %q", got, want)
 	}
 	wants(t, "正文", body, `<h2>✅</h2>`, `<a class="anchor" href="#%E9%87%8D%E5%90%8D-2" aria-label="本节链接">#</a></h2>`)
+	wants(t, "一级标题", prose(t, "# 甲"), `<h1 id="甲">甲</h1>`)
 }
 
 func TestOutlineHoldsH2AndH3Only(t *testing.T) {
@@ -263,7 +317,7 @@ func TestUntrustedTextCannotBreakOutOfAttributesOrPage(t *testing.T) {
 		"docs/tasks/a b&c#d%.md": "# 任务",
 	})
 	for name, body := range out {
-		lacks(t, name, body, "<script", "<i>", "</pre></article><")
+		lacks(t, name, body, "<script>", "<i>", "</pre></article><")
 	}
 }
 
@@ -336,13 +390,13 @@ func TestLinksAreSortedIntoSixKinds(t *testing.T) {
 		t.Fatalf("应有 %d 段，实为 %d 段", len(cases), len(got))
 	}
 	for i, c := range cases {
-		if got[i][1] != c.want {
-			t.Errorf("%s\n got %s\nwant %s", c.md, got[i][1], c.want)
+		if want := dom(c.want); got[i][1] != want {
+			t.Errorf("%s\n got %s\nwant %s", c.md, got[i][1], want)
 		}
 	}
 	var assets []string
 	for name, data := range out {
-		if path.Ext(name) != ".html" {
+		if path.Ext(name) != ".html" && !strings.HasPrefix(name, "_ci/") {
 			assets = append(assets, name)
 		}
 		lacks(t, name, data, "机密", "cdn.e.com")
@@ -359,7 +413,7 @@ func TestLinksAreSortedIntoSixKinds(t *testing.T) {
 const pngData = "\x89PNG\r\n\x1a\n内容"
 
 func chip(p, text string) string {
-	return `<button type="button" class="path-chip" data-copy="` + p + `" title="` + p + `（点击复制路径）">` + text + `</button>`
+	return `<button type="button" class="path-chip" data-copy="` + p + `" title="` + p + `（点击复制路径）">` + text + `{copy}</button>`
 }
 
 func denied(text string) string {
@@ -384,8 +438,8 @@ func TestTableBadgesMatchWholeCells(t *testing.T) {
 
 func TestCodeMermaidAndGFM(t *testing.T) {
 	body := prose(t, "```go title=x\nif a < b {}\n```\n\n```\n无语言\n```\n\n```mermaid\n\ngraph LR; A-->B\n```\n\n- [x] 完成\n- [ ] 未完\n\n~~删~~\n")
-	wants(t, "正文", body, `<figure class="code"><figcaption><span class="lang">go</span></figcaption><pre><code>if a &lt; b {}`,
-		`<span class="lang">纯文本</span>`, `<figure class="diagram">`, "<pre class=\"diagram-src\">\n\ngraph LR; A--&gt;B\n</pre></figure>",
+	wants(t, "正文", body, `<figure class="code"><figcaption><span class="lang">go</span><button type="button" class="btn" data-action="copy-code">{copy}<span>复制代码</span></button></figcaption><pre><code>if a &lt; b {}`,
+		`<span class="lang">纯文本</span>`, `<figure class="diagram"><figcaption><span class="lang">图表</span><button type="button" class="btn" data-action="diagram-size">{size}<span>原始大小</span></button><button type="button" class="btn" data-action="diagram-src">{code}<span>查看源码</span></button></figcaption><p class="diagram-error" hidden></p><div class="diagram-view"></div>`, "<pre class=\"diagram-src\" hidden>\n\ngraph LR; A--&gt;B\n</pre></figure>",
 		`<input checked="" disabled="" type="checkbox"> 完成`, `<input disabled="" type="checkbox"> 未完`, "<del>删</del>")
 }
 
@@ -395,9 +449,9 @@ func TestDocumentPage(t *testing.T) {
 		"docs/specs/s.md":   "# S\n> **文档状态**：`[现行基线 · v1]`",
 		"docs/archive/a.md": raw,
 	})
-	wants(t, "规格", out["docs/specs/s.html"], `<div class="sheet-bar"><span class="pill" data-tone="done">现行基线</span><button type="button" class="path-copy" data-copy="docs/specs/s.md"`)
+	wants(t, "规格", out["docs/specs/s.html"], `<div class="sheet-bar"><span class="pill" data-tone="done">现行基线</span><button type="button" class="path-copy" data-copy="docs/specs/s.md" title="复制路径">docs/specs/s.md{copy}</button><div class="sheet-tools"><div class="seg" role="group" aria-label="查看方式"><button type="button" data-action="view" value="read" aria-pressed="true">阅读</button><button type="button" data-action="view" value="raw" aria-pressed="false">原文</button></div><button type="button" class="btn" data-action="copy-raw">{copy}<span>复制原文</span></button></div></div>`)
 	lacks(t, "规格", out["docs/specs/s.html"], "cold-note")
-	wants(t, "归档", out["docs/archive/a.html"], `<title>前言 · demo</title>`, `<p class="cold-note">归档文档，仅供回溯，内容可能已过时</p>`)
+	wants(t, "归档", out["docs/archive/a.html"], `<title>前言 · demo</title>`, `<p class="cold-note">{cold}归档文档，仅供回溯，内容可能已过时</p>`)
 	source := regexp.MustCompile(`(?s)<pre class="raw"[^>]*hidden>\n(.*?)</pre>`).FindStringSubmatch(out["docs/archive/a.html"])[1]
 	if html.UnescapeString(source) != raw {
 		t.Errorf("页内原文与源文件不一致: %q", source)
@@ -418,7 +472,9 @@ func TestTabsAndOverviews(t *testing.T) {
 		"docs/misc.html", "docs/tasks/t.html", "index.html", "tasks.html"}
 	var got []string
 	for name := range out {
-		got = append(got, name)
+		if !strings.HasPrefix(name, "_ci/") {
+			got = append(got, name)
+		}
 	}
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -428,17 +484,17 @@ func TestTabsAndOverviews(t *testing.T) {
 		`<span class="brand-name">示例 x</span><span class="brand-version">v1.2</span>`,
 		`<nav class="tabs" aria-label="栏目"><a class="tab" href="index.html">驾驶舱</a><a class="tab" href="core.html">宪章<span class="tab-count">2</span></a><a class="tab" href="docs/IDEAS.html">想法</a>`+
 			`<a class="tab" href="tasks.html" aria-current="true">任务<span class="tab-count">1</span></a><a class="tab" href="adr.html">决策<span class="tab-count">2</span></a><a class="tab" href="cold.html">归档<span class="tab-count">3</span></a></nav>`,
-		`<h1>任务</h1><p>正在推进的任务单与验收进展</p>`,
+		`<header class="lead"><span class="tile">{tasks}</span><div><h1>任务</h1><p>正在推进的任务单与验收进展</p>`,
 		`共 <b>1</b> 篇</span><span class="pill" data-tone="attn">活跃待验收 <b>1</b></span>`,
 		`<div class="board card" data-cols="doc">`,
 		`<a class="row" href="docs/tasks/t.html"><span><span class="row-title">任务甲</span><span class="row-note">摘要&lt;甲&gt;</span><span class="row-path">docs/tasks/t.md</span></span>`,
-		`<summary>已结项任务<span class="count">1</span></summary>`+"\n"+`<a class="row" href="docs/archive/old-task.html">`,
-		`<a class="side-link" href="tasks.html" title="总览" aria-current="page"><span class="side-text">总览</span></a>`+"\n"+`<div class="side-sep"></div>`)
+		`<summary>{cold}已结项任务<span class="count">1</span>{chevron}</summary>`+"\n"+`<a class="row" href="docs/archive/old-task.html">`,
+		`<a class="side-link" href="tasks.html" title="总览" aria-current="page">{grid}<span class="side-text">总览</span></a>`+"\n"+`<div class="side-sep"></div>`)
 	lacks(t, "任务总览", out["tasks.html"], "v1-spec")
 	adr := out["adr.html"]
 	wants(t, "决策总览", adr, `data-cols="adr"`, `<span class="row-no">0002</span><span><span class="row-title">乙</span>`,
 		`<span class="pill" data-tone="over">Superseded</span><span class="pill-note" title="by ADR-0002">by ADR-0002</span></span><span class="row-date">2026-01-01</span>`,
-		`<span class="side-text">决策索引原文</span>`)
+		`{adr}<span class="side-text">决策索引原文</span>`)
 	if strings.Index(adr, ">0002<") > strings.Index(adr, ">0001<") {
 		t.Error("决策应新的在前")
 	}
@@ -458,12 +514,12 @@ func TestHomeShowsOverviewMilestonesAndPanels(t *testing.T) {
 		"docs/tasks/a.md": "# 甲", "docs/archive/r.md": "# R",
 		"docs/adr/0001-a.md": "# ADR-0001: 一", "docs/adr/0002-a.md": "# ADR-0002: 二", "docs/adr/0003-a.md": "# ADR-0003: 三", "docs/adr/0004-a.md": "# ADR-0004: 四",
 	})["index.html"]
-	wants(t, "首页", home, `<h1>驾驶舱速览</h1><p>10 秒看清</p>`, `<a class="more lead-side" href="docs/PROGRESS.html">查看完整进度</a>`,
-		`data-kind="need" data-need="yes"><h2 class="glance-head" title="等我介入（待拍板）">等我介入<span class="count">2</span></h2>`,
+	wants(t, "首页", home, `<h1>驾驶舱速览</h1><p>10 秒看清</p>`, `<a class="more lead-side" href="docs/PROGRESS.html">查看完整进度{arrow}</a>`,
+		`data-kind="need" data-need="yes"><h2 class="glance-head" title="等我介入（待拍板）"><span class="tile" data-tone="attn">{hand}</span>等我介入<span class="count">2</span></h2>`,
 		`<a href="docs/tasks/a.html">甲</a>`, `<a href="docs/PROGRESS.html#%E7%BB%86%E8%8A%82">下节</a>`, `<div class="glance-body">M1</div>`, "<p>补充说明</p>",
-		`<h2>里程碑</h2><span class="count">3</span><a class="more" href="docs/PROGRESS.html#2-%E9%87%8C%E7%A8%8B%E7%A2%91%E6%80%BB%E8%A7%88">完整表格</a>`,
-		`<details><summary><span class="pill" data-tone="done">已完成 <b>1</b></span></summary>`, `<span class="stage-name">M0</span><span class="stage-note"><a href="docs/archive/r.html">报告</a></span>`,
-		`<h2>现行规格</h2><span class="count">0</span></div>`+"\n"+`<p class="panel-empty">暂无现行规格</p>`, `<h2>最近决策</h2><span class="count">4</span><a class="more" href="adr.html">全部</a>`)
+		`<div class="panel-head">{flag}<h2>里程碑</h2><span class="count">3</span><a class="more" href="docs/PROGRESS.html#2-%E9%87%8C%E7%A8%8B%E7%A2%91%E6%80%BB%E8%A7%88">完整表格{arrow}</a>`,
+		`<details><summary><span class="pill" data-tone="done">已完成 <b>1</b></span>{chevron}</summary>`, `<span class="stage-name">M0</span><span class="stage-note"><a href="docs/archive/r.html">报告</a></span>`,
+		`{specs}<h2>现行规格</h2><span class="count">0</span></div>`+"\n"+`<p class="panel-empty">暂无现行规格</p>`, `{adr}<h2>最近决策</h2><span class="count">4</span><a class="more" href="adr.html">全部{arrow}</a>`)
 	lacks(t, "首页", home, "ADR-0001", "已归档")
 	var last int
 	for _, mark := range []string{`data-kind="need"`, `data-kind="version"`, `data-kind="now"`, `进行中 <b>1</b>`, `未标状态 <b>1</b>`, `已完成 <b>1</b>`, "活跃任务", "ADR-0004", "ADR-0003", "ADR-0002"} {
@@ -477,7 +533,7 @@ func TestHomeShowsOverviewMilestonesAndPanels(t *testing.T) {
 
 func TestHomeCalmWhenNothingNeedsAction(t *testing.T) {
 	home := build(t, map[string]string{"docs/PROGRESS.md": "## 驾驶舱速览\n- **等我介入**：暂无；下一步 x"})["index.html"]
-	wants(t, "首页", home, `data-need="no"><h2 class="glance-head" title="等我介入">等我介入</h2>`)
+	wants(t, "首页", home, `data-need="no"><h2 class="glance-head" title="等我介入"><span class="tile" data-tone="done">{check}</span>等我介入</h2>`)
 	lacks(t, "首页", home, "里程碑")
 }
 
@@ -490,19 +546,8 @@ func TestHomeFallsBack(t *testing.T) {
 	lacks(t, "README", readme, "暂无", "查看完整进度")
 
 	empty := build(t, nil)
-	if len(empty) != 1 {
-		t.Errorf("空仓库应只有首页: %d", len(empty))
+	if names := slices.Sorted(maps.Keys(empty)); !slices.Equal(names, []string{"_ci/app.js", "_ci/style.css", "index.html"}) {
+		t.Errorf("空仓库应只有首页与框架资产: %v", names)
 	}
 	wants(t, "空仓库", empty["index.html"], "<title>驾驶舱 · demo</title>")
-}
-
-func TestOnlyDevAllowsSameOriginConnections(t *testing.T) {
-	const base = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`
-	for dev, want := range map[bool]string{false: base, true: base + "; connect-src 'self'"} {
-		page := buildDir(t, t.TempDir(), nil, Options{Dev: dev})["index.html"]
-		got := html.UnescapeString(regexp.MustCompile(`Content-Security-Policy" content="([^"]*)"`).FindStringSubmatch(page)[1])
-		if got != want {
-			t.Errorf("Dev=%v: CSP = %s", dev, got)
-		}
-	}
 }

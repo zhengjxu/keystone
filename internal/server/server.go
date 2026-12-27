@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -247,15 +248,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// devMark 是预览页的开头，静态导出的页面没有 data-dev。
+const devMark = `<html lang="zh-CN" data-dev`
+
 func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if name == "" {
 		name = "index.html"
 	}
-	body, ok := s.state.Load().files[name]
+	st := s.state.Load()
+	body, ok := st.files[name]
 	if !ok {
 		http.Error(w, "没有这个页面: "+name, http.StatusNotFound)
 		return
+	}
+	if path.Ext(name) == ".html" { // 标上出自哪个版本，页面据此与推送比对；发送时才标，版本号仍只取决于产物本身
+		body = bytes.Replace(body, []byte(devMark), []byte(devMark+` data-version="`+st.version+`"`), 1)
 	}
 	w.Header().Set("Content-Type", contentType(name))
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))

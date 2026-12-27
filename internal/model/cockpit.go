@@ -1,9 +1,13 @@
 package model
 
 import (
+	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/yuin/goldmark/ast"
 )
 
 // Cockpit 是从 PROGRESS.md 抽取的首页内容，缺失的部分为 nil。
@@ -12,19 +16,20 @@ type Cockpit struct {
 	Milestones *Milestones
 }
 
-// Overview 对应「驾驶舱速览」一节。
+// Overview 对应「驾驶舱速览」一节。Body 与 Rest 是从该节语法树上摘下的节点，渲染时须配合 Source。
 type Overview struct {
-	Note  string // 标题括号里的说明
-	Items []OverviewItem
-	Rest  string // 不属于「**标签**：内容」列表的其余 Markdown，不得丢弃
+	Note   string // 标题括号里的说明
+	Source []byte // 该节的原文
+	Items  []OverviewItem
+	Rest   ast.Node // 其余内容，不得丢弃
 }
 
 // OverviewItem 是速览中的一项。
 type OverviewItem struct {
 	Label      string // 含括号说明的完整标签
 	Kind       string // need / now / version / links / other
-	Body       string // Markdown
-	NeedAction bool   // 仅「等我介入」可能为 true
+	Body       ast.Node
+	NeedAction bool // 仅「等我介入」可能为 true
 }
 
 // Milestones 对应「里程碑总览」一节的第一张表。
@@ -41,18 +46,19 @@ type Milestone struct {
 }
 
 var (
-	overviewRe  = regexp.MustCompile(`^[\d.\s]*驾驶舱速览[^（]*(?:（(.*)）)?`)
-	itemRe      = regexp.MustCompile(`^[-*+]\s+\*\*(.+?)(?:\*\*\s*[：:]|[：:]\s*\*\*)\s*(.*)$`)
-	blockRe     = regexp.MustCompile(`^(?:[-*+]\s|\d+[.)]\s|#{1,6}\s|>|\|)`)
-	ruleRe      = regexp.MustCompile(`^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$`)
-	noActionRe  = regexp.MustCompile(`^(?:暂无|无(?:[^法权]|$))`)
-	indentation = regexp.MustCompile(`^(?: {1,2}|\t)`)
+	overviewRe = regexp.MustCompile(`^[\d.\s]*驾驶舱速览[^（]*(?:（(.*)）)?`)
+	itemRe     = regexp.MustCompile(`^[-*+]\s+\*\*(.+?)(?:\*\*\s*[：:]|[：:]\s*\*\*)`)
+	noActionRe = regexp.MustCompile(`^(?:暂无|无(?:[^法权]|$))`)
 )
 
 func readCockpit(progress *Doc) Cockpit {
 	var c Cockpit
 	if heading, body, ok := progress.section(overviewRe.MatchString); ok {
-		c.Overview = progress.readOverview(body)
+		var md strings.Builder
+		for _, l := range body {
+			md.WriteString(l.raw)
+		}
+		c.Overview = progress.readOverview(md.String())
 		c.Overview.Note = overviewRe.FindStringSubmatch(heading)[1]
 	}
 	heading, body, ok := progress.section(func(h string) bool { return strings.Contains(h, "里程碑总览") })
@@ -78,33 +84,82 @@ func readCockpit(progress *Doc) Cockpit {
 	return c
 }
 
-func (d *Doc) readOverview(body []line) *Overview {
-	o := &Overview{}
-	var rest []string
-	inItem, afterBlank := false, false
-	for _, l := range body {
-		blank := strings.TrimSpace(l.text) == ""
-		m := itemRe.FindStringSubmatch(l.text)
-		switch {
-		case m != nil && !l.code:
-			o.Items = append(o.Items, OverviewItem{Label: m[1], Body: m[2]})
-			inItem = true
-		case inItem && (blank || indentation.MatchString(l.text) || !afterBlank && !blockRe.MatchString(l.text) && !ruleRe.MatchString(l.text)):
-			o.Items[len(o.Items)-1].Body += "\n" + indentation.ReplaceAllString(l.text, "")
-		case !ruleRe.MatchString(l.text):
-			inItem = false
-			rest = append(rest, l.text)
+// readOverview 从这一节的语法树上摘取：带标签的列表项成为卡片，分隔线略去，其余的块原样归入 Rest。
+// 整节只解析一次，卡片与补充内容都是原来的节点，因此与 PROGRESS 正文页逐字一致。
+func (d *Doc) readOverview(md string) *Overview {
+	o := &Overview{Source: slices.Clip([]byte(md)), Rest: ast.NewDocument()}
+	for n, next := d.Parse(md).FirstChild(), ast.Node(nil); n != nil; n = next {
+		next = n.NextSibling()
+		if n.Kind() == ast.KindList {
+			o.readList(n.(*ast.List))
+		} else if n.Kind() != ast.KindThematicBreak {
+			o.Rest.AppendChild(o.Rest, n)
 		}
-		afterBlank = blank
-	}
-	o.Rest = strings.TrimSpace(strings.Join(rest, "\n"))
-	for i := range o.Items {
-		it := &o.Items[i]
-		it.Body = strings.TrimSpace(it.Body)
-		it.Kind = overviewKind(it.Label)
-		it.NeedAction = it.Kind == "need" && needsAction(d.plain(it.Body))
 	}
 	return o
+}
+
+// readList 摘走带标签的条目，剩下的在摘走处断开，各成一个列表。
+func (o *Overview) readList(list *ast.List) {
+	var rest *ast.List
+	for n, next := list.FirstChild(), ast.Node(nil); n != nil; n = next {
+		next = n.NextSibling()
+		if item, ok := readItem(n, o.Source); ok {
+			o.Items = append(o.Items, item)
+			rest = nil
+			continue
+		}
+		if rest == nil {
+			rest = ast.NewList(list.Marker)
+			rest.Start = list.Start
+			o.Rest.AppendChild(o.Rest, rest)
+		}
+		rest.AppendChild(rest, n)
+	}
+}
+
+// readItem 把「**标签**：内容」列表项拆成标签与内容。
+func readItem(li ast.Node, source []byte) (item OverviewItem, ok bool) {
+	start := bytes.LastIndexByte(source[:li.Pos()], '\n') + 1
+	line, _, _ := bytes.Cut(source[start:], []byte("\n"))
+	m, first := itemRe.FindSubmatchIndex(line), li.FirstChild()
+	if m == nil || first.FirstChild() == nil || first.FirstChild().Type() != ast.TypeInline { // 首块是代码或表格
+		return item, false
+	}
+	if trimBefore(first, source, start+m[1]) {
+		li.RemoveChild(li, first)
+	}
+	label := string(line[m[2]:m[3]])
+	item = OverviewItem{Label: label, Kind: overviewKind(label), Body: ast.NewDocument()}
+	for n := li.FirstChild(); n != nil; n = li.FirstChild() {
+		if n.Kind() == ast.KindTextBlock { // 紧凑列表里的文字块，离开列表后就是段落
+			p := ast.NewParagraph()
+			for c := n.FirstChild(); c != nil; c = n.FirstChild() {
+				p.AppendChild(p, c)
+			}
+			li.RemoveChild(li, n)
+			n = p
+		}
+		item.Body.AppendChild(item.Body, n)
+	}
+	item.NeedAction = item.Kind == "need" && needsAction(PlainText(item.Body, source))
+	return item, true
+}
+
+// trimBefore 从 n 中去掉原文 cut 之前的行内内容及紧随其后的空白与换行，返回 n 是否已空。
+func trimBefore(n ast.Node, source []byte, cut int) bool {
+	if t, ok := n.(*ast.Text); ok {
+		t.Segment.Start = min(max(t.Segment.Start, cut), t.Segment.Stop)
+		t.Segment = t.Segment.TrimLeftSpace(source)
+		return t.Segment.IsEmpty()
+	}
+	if n.Pos() >= cut {
+		return false
+	}
+	for c := n.FirstChild(); c != nil && trimBefore(c, source, cut); c = n.FirstChild() {
+		n.RemoveChild(n, c)
+	}
+	return n.FirstChild() == nil
 }
 
 func overviewKind(label string) string {

@@ -23,8 +23,9 @@ var (
 )
 
 type line struct {
-	text string
-	code bool // 属于代码块
+	raw  string // 含行尾换行符
+	text string // 不含
+	code bool   // 属于代码块
 }
 
 // analyze 整篇解析一次，取得引用式链接定义，并把正文拆成行、标出代码。标题、表格、状态与章节的提取都用这些行。
@@ -36,10 +37,10 @@ func (d *Doc) analyze() {
 
 	var starts []int // 各行在正文中的起点
 	offset := 0
-	for _, l := range strings.Split(d.Body, "\n") {
-		d.lines = append(d.lines, line{text: strings.TrimSuffix(l, "\r")})
+	for _, l := range strings.SplitAfter(d.Body, "\n") {
+		d.lines = append(d.lines, line{raw: l, text: strings.TrimSuffix(strings.TrimSuffix(l, "\n"), "\r")})
 		starts = append(starts, offset)
-		offset += len(l) + 1
+		offset += len(l)
 	}
 	mark := func(at int) {
 		i, exact := slices.BinarySearch(starts, at)
