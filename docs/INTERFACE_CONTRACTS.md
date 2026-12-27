@@ -1,6 +1,6 @@
 # INTERFACE CONTRACTS — 现行接口契约（`v0.1`）
 
-> **原则（先对齐契约，再改代码）**：本文件冻结 `context_infra` 的 CLI 命令面、纯 Markdown 零侵入判定规则、路由与链接分类、内部包边界、搜索索引契约与产物不变量。具体类型定义以 M1 起落盘的 Go 源码为唯一真相源（本文件不抄写代码块，不记录变更台账）。
+> **原则（先对齐契约，再改代码）**：本文件冻结 `context_infra` 的 CLI 命令面、纯 Markdown 零侵入判定规则、Tab 总览与路由、链接分类、内部包边界、前端 DOM/Token 约定、搜索索引与产物不变量。具体类型定义以 M1 起落盘的 Go 源码为唯一真相源（本文件不抄写代码块，不记录变更台账）。
 
 ---
 
@@ -29,21 +29,24 @@
 
 ---
 
-## 3. 纯 Markdown 零侵入读取与链接分类契约
+## 3. 纯 Markdown 零侵入读取、状态映射与链接分类契约
 
-### 3.1 元数据与语义判定规则
-| 判定项 | 精确规则（机械可测） | 缺省降级策略 |
+### 3.1 元数据、栏目与状态判定规则
+| 判定项 | 精确规则（机械可测） | 缺省降级与边界策略 |
 | :--- | :--- | :--- |
-| 文档标题 | 取首个 `# H1`（去行内 Markdown 标记） | 回退至文档首个任意级标题（`H2`–`H6`），再回退至去扩展名文件名 |
-| 版本徽标 | 取 `docs/TREE.md`「当前现行最新版本」行首个 `vX.Y`（含补丁号如 `v0.3.7`） | 回退至 `docs/PROGRESS.md`「当前版本」行，均无则不显示 |
-| 工程栏目（9 枚举） | `home`（`PROGRESS.md`）、`core`（`CORE.md`+`AGENTS.md`）、`ideas`（`IDEAS.md`）、`arch`（`ARCHITECTURE.md`+`INTERFACE_CONTRACTS.md`）、`specs`（`specs/`）、`adr`（`adr/`）、`ops`（`tasks/`+`runbook/`）、`docs`（其他 `docs/` 文档与 `README.md`）、`cold`（冷区） | 无内容的栏目自动隐藏；根目录仅收 `AGENTS.md`，忽略 `CLAUDE.md`/`GEMINI.md` 软链 |
-| 冷热分区 | 位于 `docs/{archive,research,product-research,references}/`，**或**前 12 行内 `**文档状态**`/`**状态**` 值以 `[历史归档`、`[已合入` 或 `Superseded` 开头 | 其余归热区置顶可见；冷区默认折叠且允许展开和搜索命中（带「归档」标签） |
-| 首页驾驶舱 | 抽取 `docs/PROGRESS.md` 首个以「驾驶舱速览」开头的 H2 整节（突出「等我介入」）+ 3 组卡片（热区 `tasks/`、热区 `specs/`、编号最大 3 条 ADR） | 无该节则渲染整篇 `PROGRESS.md`；无 `PROGRESS.md` 则回退 `README.md` + 栏目卡片 |
-| 状态徽章 | 仅匹配表格**整格**（去除加粗/斜体/反引号/emoji，允许尾随全角括号说明）且命中固定词典（`DONE`/`IN_PROGRESS`/`PENDING`/`BLOCKED`/`ARCHIVED`/`Accepted`/`Proposed`/`Rejected`/`Superseded`/`inbox`/`assessing`/`go`/`parked`/`killed`） | 不匹配句子内嵌词与列表正文；保留原始状态词文本，仅叠加语义圆点色 |
-| 原始 HTML | 仅放行 `<br>` / `<br/>` | 其余内联 HTML（如 `<App>` 占位符）一律转义为可见纯文本，防静默吞字与 XSS |
+| 项目名与版本 | 项目名取 `README.md` 首个 H1（无则取仓库目录名）；版本取 `docs/TREE.md`「当前现行最新版本」首个 `vX.Y`（含补丁号） | 版本回退至 `docs/PROGRESS.md`「当前版本」行，均无则不显示 |
+| 文档标题 | 取首个 `# H1`（去行内 Markdown 标记） | 回退至首个任意级标题（`H2`–`H6`），再回退至去扩展名文件名 |
+| 9 短词工程栏目 | `home`（`PROGRESS`/`TREE`/`README` 及未归类 `docs/`）、`core`（`CORE`/`AGENTS`）、`ideas`（`IDEAS`）、`tasks`（`tasks/`）、`specs`（热区 `specs/`）、`arch`（`ARCHITECTURE`/`INTERFACE_CONTRACTS`）、`adr`（`adr/`）、`ops`（`runbook/`）、`cold`（冷区） | 无内容栏目在顶栏隐藏；根目录仅收 `AGENTS.md`（跳过软链）；被取代 ADR 同列 `adr` 与 `cold` 双计 |
+| 已结项任务过滤 | `tasks` 总览页底部折叠「已结项任务」区 | 仅取 `docs/archive/` 中状态不含 `Spec` 且文件名不以 `-spec.md` 结尾的文件 |
+| 冷热分区 | 位于 `docs/{archive,research,product-research,references}/`，**或**前 12 行内 `**文档状态**`/`**状态**` 值以 `[历史归档`、`[已合入` 或 `Superseded` 开头 | 其余归热区；冷区集中归入 `cold` Tab，详情页顶部显示归档提示，支持搜索命中 |
+| 文档状态提取 | 归档页优先取 `TREE.md` 状态列，其余优先前 12 行 `**文档状态**`/`**状态**`（兼容 `- 状态：`）再回退 `TREE.md`；ADR 日期无则回退 `adr/README.md` | 有方括号取括号内，否则取全角括号前；首个 ` · ` 前作药丸，其余作备注 |
+| 状态 6 态映射 | 先看药丸再看整条状态，映射 `done`/`progress`/`attn`/`wait`/`over`；无映射分类（`L0`/`技术调研` 等）用无圆点中性药丸 `none` | `go` 仅整词匹配；多词冲突按 `over > attn > progress > done > wait` 裁决 |
+| 首页驾驶舱速览 | 抽 `PROGRESS.md` 首个「驾驶舱速览」H2 整节（「等我介入」以“暂无/无”开头为 `data-need="no"`，否则 `yes`） | 无速览节则渲染整篇 `PROGRESS.md`；无 `PROGRESS.md` 回退 `README.md` + 栏目卡片 |
+| 首页里程碑与卡片 | 抽首个含「里程碑总览」H2 下首表（首列名称、状态列、末列保链接现状），按中文分 6 组（后两组默认折叠） | 6 组序：`需介入/进行中/待开始/未标状态/已完成/已归档`；下方三卡片空态 `暂无活跃任务/暂无现行规格/暂无架构决策` |
+| 表格徽章与排版 | 仅匹配表格**整格**（去强调/反引号/emoji，允许尾随 ` by ADR-NNNN` 或全角括号说明）；按列正文最长字符数标 `data-col="short\|long"`（>22 字为 `long`）；Mermaid 缩放 `<70%` 默认原始大小横滚 | 不匹配句中词与列表正文；原始 HTML 仅放行 `<br>`/`<br/>`，其余转义；渲染层兼容中文引号/括号紧贴 `**` 加粗失效问题（不改源文档） |
 
 ### 3.2 路由、锚点与 6 类链接分流表
-- **站点路由与资产命名**：保留源相对路径并将 `.md` 替换为 `.html`（如 `docs/specs/x.md` → `docs/specs/x.html`），首页固定 `index.html`，所有框架资产集中于 `_ci/`（无 Mermaid 图时不生成 Mermaid 文件）。
+- **站点路由与资产命名**：首页 `index.html`；多文档 Tab 总览状态表放根级 `<tab>.html`（`core`/`tasks`/`specs`/`arch`/`adr`/`ops`/`cold`），`ideas` 直出 `docs/IDEAS.md` 对应页面；详情页保留源相对路径并将 `.md` 替换为 `.html`（如 `docs/specs/x.md` → `docs/specs/x.html`）；框架资产集中于 `_ci/`（无 Mermaid 图时不生成 Mermaid 文件）。
 - **标题锚点规则**：严格按 GitHub 规则生成（小写、保留中文/Unicode 字母数字与连字符、去标点、空白转 `-`、同页重名追加 `-1` / `-2`），断链测试同步校验锚点存在性。
 
 | 链接类别 | 处理方式 | 安全与 0 断链不变量 |
@@ -57,9 +60,11 @@
 
 ---
 
-## 4. 搜索索引契约（M2）与安全不变量
-- **检索索引载体**：输出为普通脚本 `_ci/search-index.js`（挂载全局数据对象，不用 `fetch` 或 ES module，确保 `file://` 双击打开可用）；字段至少包含页路径、标题、栏目、冷热标签、章节标题与锚点、归一化正文文本与 `TREE.md` 顺序权重。
-- **检索与排序契约**：按空格分词且全部命中（大小写不敏感，中文词零命中时自动二元组兜底）；固定 5 档排序（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`），**同档内热区优先**，其次按 `TREE.md` 顺序。
-- **`build --out` 防误删契约**：`--out` 必填；解析全部软链后拒绝目标仓根及其任意子路径；仅允许目标目录不存在、为空、或根目录含本工具标记文件 `.context-infra-site`；先写入同级临时目录并在全量构建成功后再原子替换目标目录。
-- **零外网 CDN 守卫**：`dev` 通过 HTTP CSP 响应头、`build` 按浏览器实测策略强化隔离；自动化测试解析产物 HTML 资源属性（`src`/`href` 等）与 CSS `url()`/`@import` 并辅以真实浏览器网络拦截，确认 0 外网资源加载；仓内仅存放 `mermaid@11.17.2` 的 `.gz`、LICENSE 与 SHA-256，单测解压校验哈希。
+## 4. 已冻结前端接口、搜索契约（M2）与安全不变量
+- **已冻结前端骨架 DOM（M1 风格拍板）**：框架 `.topbar/.brand/.tabs/.tab/.tab-count/.shell[data-toc]/.side/.side-link/.side-dot/.page/.toc`，总览 `.lead/.tile/.tally/.board[data-cols=doc|adr]/.row/.fold`，首页 `.glance-card[data-kind][data-need]/.stages/.stage/.panel/.entry`。
+- **已冻结前端组件与状态**：正文 `.sheet/.sheet-bar/.prose/.raw/.table/.path-chip/.code/.diagram/.notice/.cold-note/.pill[data-tone]`，状态 `html[data-theme]`（键 `ci-theme`）、`body[data-open=side|toc]`、`body[data-view=read|raw]`；内联 SVG sprite（`<use href="#i-...">`），禁带样稿 `.proto`/`data-proto-missing`。
+- **检索索引载体（M2）**：输出为普通脚本 `_ci/search-index.js`（挂载全局数据对象，不用 `fetch` 或 ES module，确保 `file://` 可用）；含页路径、标题、栏目、冷热标签、章节标题与锚点、归一化正文文本与 `TREE.md` 顺序权重。
+- **检索与排序契约（M2）**：按空格分词全命中（大小写不敏感，中文词零命中时二元组兜底）；固定 5 档（`标题整词 > 标题包含 > 路径 > 正文整词 > 正文包含`），**同档内热区优先**，再按 `TREE.md` 顺序。
+- **`build --out` 防误删契约**：`--out` 必填；解析全部软链后拒绝目标仓根及其任意子路径；仅允许目标目录不存在、为空或根目录含 `.context-infra-site` 标记文件；先写同级临时目录全量成功后再原子替换目标目录。
+- **零外网 CDN 与 CSP 守卫**：`file://` 与 HTTP 页面均启用 `<meta>` CSP（`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'`），`dev` HTTP 响应头加 `connect-src 'self'` 给 SSE；所有脚本均为普通外部 `<script>`（严禁内联脚本）；自动化测试解析 HTML 资源属性与 CSS `url()`/`@import` 并核验 `mermaid@11.17.2` `.gz` 解压 SHA-256。
 - **零回写与只读安全**：`dev`、`build`（源仓侧）与 `check` 对目标仓库严格只读，验收测试通过运行前后源仓文件哈希比对守死。
