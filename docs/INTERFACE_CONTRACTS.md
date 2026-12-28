@@ -15,7 +15,7 @@
 | 嵌入式本地资产 | `internal/assets`（已落盘） | 仅暴露 `var FS embed.FS`（`style.css`/`app.js`/`mermaid.min.js.gz`/`mermaid.LICENSE`），零外网、零样稿残留 |
 | 机械守卫引擎 | `internal/guard`（已落盘） | `Load(root, cfgPath) -> Config`、`Check(ctx, root, cfg) -> Report`：仅标准库、严格零写盘、禁 `net*`，100% 兼容 `0ca0b64d` 版 `.docguard.json` |
 | 仓库冷启动骨架 | `internal/scaffold`（已落盘） | `Init(root, Options) -> Result`：仅标准库+`embed`、禁 `net*`，内嵌 12-27 原版逐字回归的 13 份骨架模板（不拷 Python 脚本），写盘收口 `write.go` |
-| 统一 Agent Skill | `skills/keystone`（已落盘） | 承接升级 `repo-contracts-guard`（`SKILL.md`、3 份按需模板与 2 份参考手册，接入 `keystone init/check/serve/build`，零 Python 守卫脚本） |
+| 统一 Agent Skill | `skills/keystone`（已落盘） | 承接升级 `repo-contracts-guard`（`SKILL.md`、3 份按需模板与 3 份参考手册，接入 `keystone init/check/serve/build`，零 Python 守卫脚本） |
 
 ---
 

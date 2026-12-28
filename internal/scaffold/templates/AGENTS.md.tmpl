@@ -15,8 +15,8 @@
   - *无损冷归档区*：`docs/research/`（竞品对比、技术调研与外部原件）、`docs/archive/`（已结项执行单与已合入历史 Spec）及 `Superseded` ADR **永不默认加载**，仅回溯核查时按索引查阅。
 
 ## 2. 自动化门禁（机械守卫优先于文字记忆）
-- 文档与目录守卫：`keystone check`；项目构建/测试：（待填：本项目的构建、测试与静态检查命令）；可选钩子：提交前与会话结束前 `Stop` 拦截，配置见[验收与运维手册](docs/runbook/acceptance.md)。
-- 根目录与 `docs/` 白名单、`AGENTS.md`/`CORE.md`/`PROGRESS.md` 预算、`TREE.md` 双向同步、ADR/TREE 状态列、占位符/SHA、归档落位、活跃 Spec 合并提醒、0 断链与反流水账已由 `keystone check` 机械拦截；代码架构与安全边界同步落入项目原生单测。
+- 文档与目录守卫：`keystone check`；项目构建/测试：（待填：项目构建与测试命令）；可选钩子：Git `pre-commit` 与会话结束前 `Stop` 拦截（说明见[验收与运维手册](docs/runbook/acceptance.md)）。
+- 根目录与 `docs/` 白名单、`AGENTS.md`/`CORE.md`/`PROGRESS.md` 预算、`TREE.md` 双向同步、ADR/TREE 状态列、占位符/SHA、归档落位、活跃 Spec 合并提醒、0 断链与反流水账已由机械守卫拦截；代码架构与安全边界同步落入项目原生单测。
 
 ## 3. 自动化无法替代的工程判断与经验沉淀
 - **`Spec-Anchored`（规格锚定）与单一索引红线**：**无论代码开发、配置调整、调研分析、测试验证、发布运维还是外部文档归档，均无例外遵守“文档先行 → 实施验证 → 回刷文档”与“每类内容只有一个去处”**——

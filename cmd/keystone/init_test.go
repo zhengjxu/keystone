@@ -180,13 +180,10 @@ func TestInitStaysInCurrentDir(t *testing.T) {
 	}
 }
 
-// 手册里的钩子片段照抄就能用：缺少 keystone 时，会话结束钩子放行，提交钩子拦下。
-func TestInitHookSnippets(t *testing.T) {
+// Skill 参考手册里的钩子片段照抄就能用：缺少 keystone 时，会话结束钩子放行，提交钩子拦下。
+func TestSkillHookSnippets(t *testing.T) {
 	dir := emptyDir(t, "demo")
-	if code, _, stderr := initialize(t, "--repo", dir); code != exitOK {
-		t.Fatal(stderr)
-	}
-	text, err := os.ReadFile(dir + "/docs/runbook/acceptance.md")
+	text, err := os.ReadFile("../../skills/keystone/references/hooks-setup.md")
 	if err != nil {
 		t.Fatal(err)
 	}

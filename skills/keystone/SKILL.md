@@ -1,21 +1,21 @@
 ---
 name: keystone
 description: >-
-  跨语言仓库工程契约、L0/L1/L2 渐进式披露、静/热/冷文档分层（CORE、ARCHITECTURE、IDEAS、基线+增量 Spec、PROGRESS 驾驶舱、docs/tasks/、docs/archive/）、单二进制机械防腐化护栏与纯 Markdown 伴生文档站（keystone init / check / serve / build）技能。适用场景：
-  （1）开启新项目时用 keystone init 一键初始化 AGENTS.md、CORE.md、TREE.md、PROGRESS.md、INTERFACE_CONTRACTS.md、specs、adr、runbook 骨架并由 Agent 补齐项目红线（Bootstrap 冷启动）；
-  （2）审计与瘦身存量仓库膨胀文档，将可检查规则迁入 keystone check 与原生单测（Audit & Harden）；
+  跨语言仓库工程契约、L0/L1/L2 渐进式披露、静/热/冷文档分层（CORE、ARCHITECTURE、IDEAS、基线+增量 Spec、PROGRESS 驾驶舱、docs/tasks/、docs/archive/）、机械防腐化护栏与纯 Markdown 伴生文档站技能。适用场景：
+  （1）开启新项目时一键初始化 AGENTS.md、CORE.md、TREE.md、PROGRESS.md、INTERFACE_CONTRACTS.md、specs、adr、runbook 与机械守卫（Bootstrap 冷启动）；
+  （2）审计与瘦身存量仓库膨胀文档，将可检查规则迁入机械守卫与单测（Audit & Harden）；
   （3）Milestone/单项结项冷归档（Mode C-1）或增量 Spec 达阈值合入基线主 Spec（Mode C-2）（Compact & Archive）；
   （4）项目进行中将新踩的坑与工程教训按三层防复发精准沉淀，防止热区文档膨胀（Lesson Capture）；
-  （5）零改造、零 Frontmatter 启动单仓实时工程伴生网站（keystone serve）或导出零 CDN 离线静态文档站（keystone build），实现“人读网站，Agent 读 Markdown”。
+  （5）启动单仓纯 Markdown 伴生网站预览或导出离线静态站，实现“人读网站，Agent 读 Markdown”。
 ---
 
 # Keystone — 仓库契约、机械防膨胀护栏与伴生文档站
 
-将面向智能体的非结构化散文转化为**L0/L1/L2 渐进式披露、静/热/冷分层清晰、版本可追溯、由单二进制 `keystone` 与代码测试机械守卫**的仓库契约体系——在不挤爆上下文的前提下，让人类拥有一眼监工的纯 Markdown 驾驶舱与零改造伴生文档站（`keystone serve` / `keystone build`），同时完整无损留存宪章、规格、调研与已结项执行事实。
+将面向智能体的非结构化散文转化为**L0/L1/L2 渐进式披露、静/热/冷分层清晰、版本可追溯、由代码与机械守卫强制校验**的仓库契约体系——在不挤爆上下文的前提下，让人类拥有一眼监工的纯 Markdown 驾驶舱与零改造伴生文档站，同时完整无损留存宪章、规格、调研与已结项执行事实。
 
 ## 核心原则
 
-1. **机械强制优先于文字叮嘱**：凡能靠编译器、类型系统、Linter、`keystone check` 或测试拦截的约束，一律优先转成可执行检查（报错写清改法），再删冗余文字。
+1. **机械强制优先于文字叮嘱**：凡能靠编译器、类型系统、Linter 或测试拦截的约束，一律优先转成可执行检查（报错写清改法），再删冗余文字。
 2. **L0 / L1 / L2 渐进式披露与静 / 热 / 冷分层架构**：
    - **L0 · 必读极薄入口（每次会话必读）**：
      - `AGENTS.md`（`≤ 150` 行 / `≤ 12 KiB`，`CLAUDE.md`/`GEMINI.md` 软链至此）：给 Agent 看的执行手册、自动化门禁、通用工程纪律、操作红线与渐进式披露路由；
@@ -38,7 +38,7 @@ description: >-
      - **`docs/tasks/<topic>.md`（统一承接执行流水账）**：除单回合 1~2 行纯微修（无后续跟踪/验收需求）外，凡需推进、排查、验证或跨回合跟进的工作，实施前均新建或续写同主题 `docs/tasks/<topic>.md`（顶部锚定对应 Spec/模块，不限体积、**不硬套僵硬模板**，单回合闭环工作可精简记录并在结项时直接归档；单次纯只读调研直接落 `docs/research/`，无需另建 `docs/tasks/`），遵守**实时刷新纪律**——每完成一小步或切换上下文/等待前实时刷新背景、关键思路（含已排除路径）、改动与实测进度；结项走 **Mode C-1** 原文迁 `docs/archive/`；
      - **`docs/PROGRESS.md`（只做总览与概要，绝不堆流水账）**：顶部「驾驶舱速览」只写全局焦点与待人工拍板/验收指针（不展开各阶段提交号和测试细节）；§3「活跃任务区」按任务写清现状概要与 `docs/tasks/` 跳转链接（不限死 1 行、不堆逐轮排错/测试流水账），阶段变化或遇阻塞/待人工介入时同步刷新顶部驾驶舱。
    - **无损冷归档区（`docs/archive/`、`docs/research/`，以及兼容旧仓的 `docs/product-research/`、`docs/references/`、历史 Spec、`Superseded` ADR）**：
-     - **统一调研收口**：新项目将竞品对比、技术调研与外部原件统一落 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)，在 `TREE.md` 用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分）；`keystone check` 继续向后兼容旧仓已有的 `product-research/` 与 `references/`；
+     - **统一调研收口**：新项目将竞品对比、技术调研与外部原件统一落 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)，在 `TREE.md` 用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分）；机械守卫继续向后兼容旧仓已有的 `product-research/` 与 `references/`；
      - **物理扁平保 0 断链**：`docs/archive/` 严守第 2 层扁平结构（`docs/archive/<file>.md`，不建第 3 层子目录）；在 `docs/specs/`、`docs/tasks/` 内引用同目录文件时统一写 `../specs/...` 或 `../tasks/...`（不用裸文件名），确保迁入 `docs/archive/` 时出链零修改，迁移后同步更新全仓（含 `docs/archive/` 内）指向该文件的入链即可保持 0 断链；在 `docs/TREE.md` 冷归档区按 `[已合入 vX.Y · Spec]` / `[已结项 · Task]` 标签分栏展示；
      - 冷归档区**原文永久留存不压缩、豁免体积上限、永不默认加载**，仍受 `docs/` 白名单、`TREE.md` 双向索引与全仓 **0 断链** 守卫。
 3. **存量审计先评审再动手**：进入 Audit 模式时，必须先只读盘点并提交方案让用户 Review，**获批前严禁修改或删除任何文件**。
@@ -78,7 +78,7 @@ description: >-
    - *按需模板与目录*：后续新增增量需求用 [resources/DELTA_SPEC.md.tmpl](./resources/DELTA_SPEC.md.tmpl)，新增任务单用 [resources/TASK.md.tmpl](./resources/TASK.md.tmpl)，新增调研记录用 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)；`docs/research/`、`docs/tasks/` 与 `docs/archive/` 均按需创建，不放空壳 `.gitkeep`，且在无文件时勿用裸目录反引号写入 `TREE.md`。
 3. **按需配置 `.docguard.json` 与双层钩子（零脚本拷贝）**：
    - 无需往目标仓库复制任何 Python 守卫脚本或 `.sh` 安装器；如需自定义白名单/源码根/阈值，在仓库根新增 `.docguard.json`（键名速查见 [references/audit-rubric.md](./references/audit-rubric.md)）并登记 `docs/TREE.md`；
-   - 获批则按生成的 `docs/runbook/acceptance.md` 钩子片段配置 Git `pre-commit`（调用 `keystone check`）与工作区 Agent `Stop` 钩子（`.agents/hooks.json` 调用 `keystone check --hook antigravity-stop`，`.claude/settings.json` 调用 `keystone check --hook claude-stop`；`Stop` 钩子默认 fail-open 并支持 `SKIP_DOC_GUARDS=1`；两份配置文件随仓共享则并入提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude`）。
+   - 获批则按 [references/hooks-setup.md](./references/hooks-setup.md) 配置 Git `pre-commit` 与工作区 Agent `Stop` 钩子（`Stop` 钩子默认 fail-open 并支持 `SKIP_DOC_GUARDS=1`；`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享则并入提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude`）。
 4. **Day 0 绿灯验收**：运行 `keystone check --repo .`，确认 0 error / 0 warning；可按需运行 `keystone serve --repo . --open` 预览伴生文档站。
 
 ---
@@ -95,7 +95,7 @@ description: >-
    - **逐份对照基线补齐（保留仓内特有红线）**：对照 [references/audit-rubric.md](./references/audit-rubric.md) §3.5 契约基线对齐核对清单，补齐 `AGENTS.md` 中的 L0/L1/L2 路由、4 条通用判断基线、全状态面收口与**本项目既有业务/安全红线**；
    - 复用 **Mode C-1 / Mode C-2** 完成旧执行详单归档、看板折叠及（若有堆积）增量 Spec 合入。
 4. **两步原子提交与实证汇报**：
-   - 优先「Commit 1：`.docguard.json` 与原生架构守卫测试 → 拿真实短 SHA 填入 `docs/PROGRESS.md` → Commit 2：文档重组与看板（若工作区 Agent `Stop` 钩子拟随仓共享，在 Commit 2 前配置并一并提交、登 `TREE.md`；仅本机启用则先入 `.gitignore`/`.git/info/exclude` 后再配钩子）→ 启用本机 `pre-commit` 钩子」，**禁留 `见提交` / `TBD` 占位符**；
+   - 优先「Commit 1：`.docguard.json` 与原生架构守卫测试 → 拿真实短 SHA 填入 `docs/PROGRESS.md` → Commit 2：文档重组与看板（若工作区 Agent `Stop` 钩子拟随仓共享，在 Commit 2 前按 [references/hooks-setup.md](./references/hooks-setup.md) 配置并一并提交、登 `TREE.md`；仅本机启用则先入 `.gitignore`/`.git/info/exclude` 后再配钩子）→ 启用本机 `pre-commit` 钩子」，**禁留 `见提交` / `TBD` 占位符**；
    - 运行 `keystone check --repo .` 与全量编译/测试（编译/测试 0 error / 0 warning；文档守卫 0 error、0 断链，遇预算/活跃 Spec 软 `WARN` 按 Mode C-1/C-2 处置或说明），按 `audit-rubric.md §4` 汇报 4 组前后 UTF-8 字节对比与剩余文本上下文价值论证。
 
 ---
@@ -112,7 +112,7 @@ description: >-
 3. **同步索引与复验**：同步更新 `docs/TREE.md`（若最后一个 `docs/tasks/*.md` 已迁走，确保无裸目录反引号残留），运行 `keystone check --repo .` 确认 0 error、0 断链且 `PROGRESS.md` 预算告警消除。
 
 ### Mode C-2：增量 Spec 合入基线（Spec Compaction）
-触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，`keystone check` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
+触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，机械守卫输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
 
 1. **吸收进基线主 Spec**：新需求将使活跃 Spec `> 4` 份时，先将**已验收落地**的旧增量中长期有效的产品行为、边界规则与 DoD 吸收进现行（或新版）基线主 Spec，再为新需求新建增量 Spec（不把未实现需求塞进定稿基线）；若既有增量均未验收，优先推进收口或经人拍板在 `.docguard.json` 临时调高软阈值，严禁强行合入未验收规格；同步核对 `docs/ARCHITECTURE.md`、`docs/INTERFACE_CONTRACTS.md` 与（若有）条款追踪测试映射表。
 2. **增量原文冷归档与入链同步（不删除、0 断链）**：将已合入的增量 Spec 头部状态改为 `[已合入 vX.Y · 历史归档]`（附基线主 Spec 链接），直接从 `docs/specs/` 迁入扁平的 `docs/archive/`（因文内同级引用已用 `../specs/...`，出链零修改）；随后全局检索并更新全仓（含 `PROGRESS.md`、`IDEAS.md`、`docs/tasks/`、既有 `docs/archive/` 及含具体增量链接的 `AGENTS.md`）指向原 `specs/<delta>.md` 路径的入链。

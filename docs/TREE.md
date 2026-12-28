@@ -73,7 +73,7 @@
 | `internal/scaffold/` | 仓库冷启动骨架生成器（`go:embed` 13 份逐字回归 12-27 原版模板，`init` 整体预检后写入 12 份 Markdown、`.gitignore` 与两个指向 `AGENTS.md` 的软链；写盘集中收口在 `write.go`） |
 | `internal/server/` | 本机回环 HTTP 预览服务、`Host` 头防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 |
 | `skills/` | Agent Skill 根目录（内含统一 Skill `skills/keystone/`） |
-| `skills/keystone/` | 统一 Agent Skill（`SKILL.md`、3 份按需模板与 2 份审计/守卫参考，承接升级 `repo-contracts-guard` 并接入 `keystone init/check/serve/build`，零 Python 守卫脚本） |
+| `skills/keystone/` | 统一 Agent Skill（`SKILL.md`、3 份按需模板与 3 份审计/守卫/钩子参考，承接升级 `repo-contracts-guard` 并接入 `keystone init/check/serve/build`，零 Python 守卫脚本） |
 
 ---
 
