@@ -254,7 +254,7 @@ func TestInitHookSnippets(t *testing.T) {
 		return strings.TrimSpace(string(out)), err
 	}
 	stops := map[string]string{
-		claude.Hooks["Stop"][0].Hooks[0].Command:   "check --repo " + dir + " --hook claude-stop",
+		claude.Hooks["Stop"][0].Hooks[0].Command:   "check --repo=" + dir + " --hook claude-stop",
 		antigravity["keystone"]["Stop"][0].Command: "check --hook antigravity-stop",
 	}
 	if len(stops) != 2 {
@@ -278,17 +278,30 @@ func TestInitHookSnippets(t *testing.T) {
 	if out, err := sh(claude.Hooks["Stop"][0].Hooks[0].Command, "CLAUDE_PROJECT_DIR="); err == nil || strings.ReplaceAll(out, "\n", " ") != "check --hook claude-stop" {
 		t.Errorf("未设 CLAUDE_PROJECT_DIR 时应交由 check 自动定位仓库，得到 %q %v", out, err)
 	}
+	// macOS 默认 zsh 无词分割，--repo="..." 须在 zsh 与含空格路径下保持单 flag 合法
+	if zsh, err := exec.LookPath("zsh"); err == nil {
+		spaced := dir + "/my project"
+		cmd := exec.Command(zsh, "-c", claude.Hooks["Stop"][0].Hooks[0].Command)
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + bin, "CLAUDE_PROJECT_DIR=" + spaced}
+		out, err := cmd.Output()
+		if err == nil || strings.TrimSpace(string(out)) != "check\n--repo="+spaced+"\n--hook\nclaude-stop" {
+			t.Errorf("zsh 下含空格路径展开异常: %q %v", out, err)
+		}
+	}
 	if out, err := sh(scripts[0], "SKIP_DOC_GUARDS=1"); err != nil || out != "" {
 		t.Errorf("SKIP_DOC_GUARDS=1 应跳过提交检查: %q %v", out, err)
 	}
-	// pre-commit 通过后不得用 exec 截断合并在后面的项目原生单测
+	// pre-commit 通过或 SKIP_DOC_GUARDS=1 时，均不得截断合并在后面的项目原生单测
 	okBin := t.TempDir()
 	link(t, git, okBin+"/git")
 	link(t, fakeCLI(t, 0)+"/keystone", okBin+"/keystone")
-	chain := exec.Command("/bin/sh", "-c", scripts[0]+"\necho after-hook")
-	chain.Dir = dir
-	chain.Env = []string{"PATH=" + okBin}
-	if out, err := chain.Output(); err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "after-hook") {
-		t.Errorf("pre-commit 通过后应继续执行后续命令，得到 %q %v", out, err)
+	for _, extra := range [][]string{nil, {"SKIP_DOC_GUARDS=1"}} {
+		chain := exec.Command("/bin/sh", "-c", scripts[0]+"\necho after-hook")
+		chain.Dir = dir
+		chain.Env = append([]string{"PATH=" + okBin}, extra...)
+		if out, err := chain.Output(); err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "after-hook") {
+			t.Errorf("pre-commit (%v) 应继续执行后续命令，得到 %q %v", extra, out, err)
+		}
 	}
 }

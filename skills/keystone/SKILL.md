@@ -128,7 +128,7 @@ description: >-
 | :--- | :--- | :--- |
 | `keystone serve` | `keystone serve --repo . --addr 127.0.0.1:4173 --open` | 启动本机回环热更新伴生站（500ms 双快照轮询 SSE、9 工程栏目与状态总览表、本地秒搜、本地 `mermaid@11.17.2`、零外网 CDN）；**对目标仓严格只读**。退出码：`0` 正常、`1` 运行错误、`2` 参数非法 |
 | `keystone build` | `keystone build --repo . --out /tmp/keystone-site` | `--out` **必填**；导出零 CDN、全相对路径静态站（支持根路径 HTTP、子路径 HTTP 与 `file://` 双击打开）。仅向不存在/空/含 `.keystone-site` 标记且不与源仓互相包含的目录原子发布（支持 macOS/Linux `amd64`/`arm64`）；**对源仓严格只读**。退出码：`0` 成功、`1` 失败/安全拒绝、`2` 参数非法 |
-| `keystone check` | `keystone check [--repo <dir>] [--config <path>] [--hook <antigravity-stop\|claude-stop>]` | 执行全量目录、预算、`TREE.md` 双向、0 断链与状态同步守卫（100% 兼容 `.docguard.json`，自定义正则为 Go RE2 语法）；**严格只读**。CLI 退出码：`0` 通过、`1` 违规、`2` 参数/配置错；Hook 恒退出 `0` 输出 JSON |
+| `keystone check` | `keystone check [--repo <dir>] [--config <path>] [--hook <antigravity-stop\|claude-stop>]` | 执行全量目录、预算、`TREE.md` 双向、0 断链与状态同步守卫（100% 兼容 `.docguard.json`，自定义正则为 Go RE2 语法）；**严格只读**。CLI 退出码：`0` 通过、`1` 违规/失败、`2` 参数/配置错；Hook 恒退出 `0` 输出 JSON（仅参数错退出 `2`） |
 | `keystone init` | `keystone init [--repo .] [--name "<名>"] [--version v0.1] [--force]` | 生成 15 项基线骨架与软链（不拷 Python 脚本）；默认跳过已有文件，`--force` 仅覆写其余 11 份骨架 `.md`（仍跳过 `.gitignore` 与已有基线 Spec，并硬拒覆盖普通文件 `CLAUDE.md`/`GEMINI.md`）。退出码：`0` 成功、`1` 冲突/写错、`2` 参数非法 |
 
 > **旧仓向后兼容提示**：若目标仓库已有 `scripts/check-docs-and-layout.py` 与 `.docguard.json`，`keystone check` 与 `keystone serve` 均可直接零改造只读运行（注：`v0.1` 伴生站暂不读取 `.docguard.json` 的自定义子目录与归档前缀，仓外 `../` 链接在网页内安全停用）；切至 `keystone check` 前先双轨核对一致，未经用户确认不擅自删除旧脚本或 CI 配置。

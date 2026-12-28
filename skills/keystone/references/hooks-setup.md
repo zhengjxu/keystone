@@ -10,9 +10,10 @@
 
 ```sh
 #!/bin/sh
-[ "${SKIP_DOC_GUARDS:-}" = 1 ] && exit 0
-command -v keystone >/dev/null 2>&1 || { echo "找不到 keystone，请先安装并加入 PATH" >&2; exit 1; }
-keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
+if [ "${SKIP_DOC_GUARDS:-}" != 1 ]; then
+  command -v keystone >/dev/null 2>&1 || { echo "找不到 keystone，请先安装并加入 PATH" >&2; exit 1; }
+  keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
+fi
 ```
 
 ---
@@ -29,7 +30,7 @@ keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
         "hooks": [
           {
             "type": "command",
-            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check ${CLAUDE_PROJECT_DIR:+--repo \"$CLAUDE_PROJECT_DIR\"} --hook claude-stop",
+            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check ${CLAUDE_PROJECT_DIR:+--repo=\"$CLAUDE_PROJECT_DIR\"} --hook claude-stop",
             "timeout": 15
           }
         ]

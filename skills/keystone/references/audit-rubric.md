@@ -32,7 +32,7 @@
 | 现行 ADR（`docs/adr/*.md`，不含 `README.md` 与已取代旧篇） | 单篇 `≤ 6,144` UTF-8 字节；强制 `docs/adr/README.md` 与磁盘 ADR 双向同步，且 `Superseded` 状态在 ADR 头部与索引表双向一致 | 倒逼每篇 ADR 聚焦「背景 / 决策 / 否决方案 / 后果与约束」，杜绝漏登索引与单边 `Superseded` 漂移 |
 | 冷归档区（`docs/archive/`、`docs/research/`、兼容旧仓 `docs/product-research/`/`docs/references/`、归档 `docs/specs/`、`Superseded` ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链（校验相对目标文件存在，不含 `#heading` 锚点）与 `TREE.md` 同步** | 新项目统一调研至 `docs/research/`，历史文档物理扁平留存于 `docs/archive/`（深度 2，0 断链） |
 | 仓库卫生 | `docs/` 最大深度 `≤ 2` 且路径禁含空格；`docs/` 一级目录白名单（`PROGRESS.md`/`TREE.md`/`INTERFACE_CONTRACTS.md`/`CORE.md`/`ARCHITECTURE.md`/`IDEAS.md`）与受管子目录白名单；根目录文件白名单；`CLAUDE.md`/`GEMINI.md` 软链指向 `AGENTS.md`；禁跟踪 `*.sqlite*`/`*.db`/`*.sock`/`*.tmp`/`*.log`/非包管理 `*.lock`/`.DS_Store`/`.env` 及除示例模板外的 `.env.*` | 从源头机械拦截目录野生长与仓腐化 |
-| 运行期钩子（可选） | 按 [hooks-setup.md](./hooks-setup.md) 在 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）配置 `Stop` 钩子（**fail-open**：缺 `keystone` 二进制/防循环标志 `continuationActive` & `stop_hook_active`/异常中断/`SKIP_DOC_GUARDS=1` 均返回 `{}`） | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 拦截，`WARN` 放行）；两份配置文件随仓共享则提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude` |
+| 运行期钩子（可选） | 按 [hooks-setup.md](./hooks-setup.md) 在 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）配置 `Stop` 钩子（**fail-open**：缺 `keystone` 二进制/防循环标志 `continuationActive` & `stop_hook_active`/异常中断/`SKIP_DOC_GUARDS=1` 均返回 `{}`） | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 或配置错拦截，`WARN` 放行）；两份配置文件随仓共享则提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude` |
 
 ### `.docguard.json` 常用覆盖键速查（放在仓库根目录并登记进 `docs/TREE.md`）
 

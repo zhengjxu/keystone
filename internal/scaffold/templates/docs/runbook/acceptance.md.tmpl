@@ -25,9 +25,10 @@ keystone check
 
 ```sh
 #!/bin/sh
-[ "${SKIP_DOC_GUARDS:-}" = 1 ] && exit 0
-command -v keystone >/dev/null 2>&1 || { echo "找不到 keystone，请先安装并加入 PATH" >&2; exit 1; }
-keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
+if [ "${SKIP_DOC_GUARDS:-}" != 1 ]; then
+  command -v keystone >/dev/null 2>&1 || { echo "找不到 keystone，请先安装并加入 PATH" >&2; exit 1; }
+  keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
+fi
 ```
 
 ### 2.2 工作区 Agent `Stop` 钩子
@@ -41,7 +42,7 @@ Claude Code（并入 `.claude/settings.json`）：
         "hooks": [
           {
             "type": "command",
-            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check ${CLAUDE_PROJECT_DIR:+--repo \"$CLAUDE_PROJECT_DIR\"} --hook claude-stop",
+            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check ${CLAUDE_PROJECT_DIR:+--repo=\"$CLAUDE_PROJECT_DIR\"} --hook claude-stop",
             "timeout": 15
           }
         ]
@@ -69,7 +70,7 @@ Antigravity（并入 `.agents/hooks.json`）：
 
 应急单次跳过（同时适用于 `pre-commit` 与 Agent `Stop` 钩子）：`SKIP_DOC_GUARDS=1 git commit -m "wip: ..."`。
 
-> 说明：Agent `Stop` 钩子默认 **fail-open**（缺 `keystone` 二进制、触发防循环标志或 `SKIP_DOC_GUARDS=1` 时返回 `{}` 放行，仅在文档守卫出现硬 `FAIL` 时拦截，`WARN` 放行）。`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享时并入提交并登记 `docs/TREE.md`；仅本机启用时加入 `.gitignore` 或 `.git/info/exclude`。
+> 说明：Agent `Stop` 钩子默认 **fail-open**（缺 `keystone` 二进制、触发防循环标志、运行异常或 `SKIP_DOC_GUARDS=1` 时返回 `{}` 放行，仅在文档守卫出现硬 `FAIL` 或配置错时拦截，`WARN` 放行）。`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享时并入提交并登记 `docs/TREE.md`；仅本机启用时加入 `.gitignore` 或 `.git/info/exclude`。
 
 ---
 
