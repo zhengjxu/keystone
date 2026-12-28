@@ -4,7 +4,7 @@
 > **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 触发 Mode C-1 归档折叠）；未验证严禁标 `DONE`。
 
 ## 驾驶舱速览（10 秒看清全局）
-- **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `d1180cb`）· **M0–M4 全部终验封板**（`~/.local/bin/keystone` 已重编安装入 PATH，Antigravity / Claude Code / Codex 全局 Skill 已切换为 `keystone` 并单份指向本仓 `skills/keystone/`）
+- **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `d2e16c0`）· **M0–M4 全部终验封板**（`~/.local/bin/keystone` 已重编安装入 PATH，Antigravity / Claude Code / Codex 全局 Skill 已切换为 `keystone` 并单份指向本仓 `skills/keystone/`）
 - **正在进行（AI 在干啥）**：`v0.1` 全部里程碑与增量修复已验收结项，当前无进行中开发任务
 - **等我介入（待拍板 / 待验收）**：暂无（后续增强点子按需从 [IDEAS.md](IDEAS.md) 拍板 `go` 启动 `v0.2`）
 - **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M4 归档单](archive/m4-keystone-and-skill.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 历史 Spec](archive/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
@@ -42,7 +42,6 @@
 
 | 日期 | 会话 | Commit | 事项与验证证据 | 交接建议 |
 | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-26 | Bootstrap | `aac2fab` | 完成 M0 冷启动立项、与 Claude Code 方案对齐（三仓实测冷区规则 0 误报）、用户拍板 5 项决策并提交 M0 初始基线，`check-docs-and-layout.py` 0 error / 0 warning。 | 立即派发 `m1_style_proto` 给 Claude Code，完成后总控初核文案并交用户审阅风格。 |
 | 2026-12-26 | AGY + Claude | `0ef0602` | 完成 M1 视觉样稿 v2（24 页 0 外网、9 短词 Tab 状态表、分组里程碑卡与独立任务详情），总控文案终审与用户拍板通过并冻结契约，清理 `docs/ui/` 防内部内容入库。 | 立即派发 `m1_go_backend` 给 Claude Code 启动 Go 底座编码，完工后送 Codex 审查。 |
 | 2026-12-26 | AGY + Claude + Codex | `72bf9dd` | 完成 M1 Go 后端底座与 Codex 6 轮深度审查（`B-1`–`B-31` 全部 31 项清零，0 P0/P1/P2），全量 `-race` 与文档守卫全绿，同步 `TREE.md`/`INTERFACE_CONTRACTS.md`/`ARCHITECTURE.md`。 | 立即派发 `m1_frontend_render` 给 Claude Code 嵌入冻结样式、交互 JS 与本地 `mermaid@11.17.2`。 |
 | 2026-12-27 | AGY + Claude + Codex | `3bd9986` | **M1 验收结项**：完成 `internal/assets` 与正式界面/Mermaid/SSE 集成及 Codex 6 轮审查（`F-1`–`F-26` 全清），去符号表单二进制 9.8 MB，双仓（28/25）真实 Chrome 截图、0 外网、0 报错与只读哈希校验全过，勾选 DoD-1/2。 | 立即派发 `m2_search_and_build` 给 Claude Code 启动 M2（本地秒搜 + `build` 离线导出）。 |
@@ -50,3 +49,4 @@
 | 2026-12-27 | AGY + Claude + Codex | `54e4794` | **M3 验收结项**（含 `c0f08ae`、`2fd6cfd`）：实现 `internal/guard`（35+1 规则、Stop Hook、36/36 对拍全过、99.6%）与 `internal/scaffold`（15 项骨架、`init` 防误删、95.0%）；10 MB 单二进制四仓只读对拍（66,931 项 0 改动）与空白仓 `init→check→dev` 全绿，勾选 DoD-5 并归档。 | 进入 `m3_user_accept_and_m4_gate`，请用户终验 M3 并拍板 M4。 |
 | 2026-12-28 | AGY + Subagents | `0811a60` | **M4 与 `v0.1` 终验封板**（含 `0093060`、`6107c60`、`d007f1f`）：统一 `keystone`/`serve`/`.keystone-site`、模板与 Skill 手术刀精修、钩子迁 `hooks-setup.md`、`git subtree` 承接 12 条老历史、Mode C-2 合入（4 轮审查 0 遗留）；7 包 `-race` 与四仓 66,978 项 0 改动全绿，已完成 `~/.local/bin/keystone` 安装与全端 Skill 切换。 | `v0.1` 正式收口；后续按需从 `docs/IDEAS.md` 拍板启动 `v0.2`。 |
 | 2026-12-28 | AGY | `d1180cb` | **Markdown HTML 注释静默剔除（`v0.1` 增量修复）**：`internal/model` 与 `internal/render` 识别并静默丢弃块级/行内 `<!-- ... -->` 注释（同步避开扫描与搜索索引，保留代码/转义/原文视图），7 包 `-race`、双轨守卫与 `README.html` 浏览器实测全绿并重装 `~/.local/bin/keystone`。 | 后续按需从 `docs/IDEAS.md` 拍板启动 `v0.2`（或大版本封板时按 Mode C-2 合入增量 Spec）。 |
+| 2026-12-28 | AGY | `d2e16c0` | **消除 `acceptance.md.tmpl` 对 Skill 路径的悬空依赖**：将 3 段最小钩子配置嵌回 `acceptance.md.tmpl` §2，`TestInitHookSnippets` 强断言与 `skills/keystone/references/hooks-setup.md` 零漂移并实测执行，7 包 `-race`、双轨守卫全绿并重装 `~/.local/bin/keystone`。 | 四仓只读与 Skill 演练收尾；按需推进 `v0.2`。 |
