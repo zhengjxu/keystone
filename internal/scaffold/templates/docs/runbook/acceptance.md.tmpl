@@ -21,7 +21,7 @@ keystone check
 - **Git `pre-commit` 钩子**：在 `.git/hooks/pre-commit` 中调用 `keystone check --repo "$(git rev-parse --show-toplevel)"`（支持 `SKIP_DOC_GUARDS=1` 单次跳过）；
 - **工作区 Agent `Stop` 钩子**：在 Claude Code（`.claude/settings.json`）或 Antigravity（`.agents/hooks.json`）中配置 `Stop` 钩子调用 `keystone check --hook claude-stop|antigravity-stop`（完整配置片段见 `keystone` Skill 的 `references/hooks-setup.md`）。
 
-> 说明：Agent `Stop` 钩子默认 **fail-open**（缺 `keystone` 二进制、触发防循环标志或 `SKIP_DOC_GUARDS=1` 时返回 `{}` 放行，仅在文档守卫出现硬 `FAIL` 或配置错时拦截，`WARN` 放行）。`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享时并入提交并登记 `docs/TREE.md`；仅本机启用时加入 `.gitignore` 或 `.git/info/exclude`。
+> 说明：Agent `Stop` 钩子默认 **fail-open**（缺 `keystone` 二进制、触发防循环标志或 `SKIP_DOC_GUARDS=1` 时返回 `{}` 放行，仅在文档守卫出现硬 `FAIL` 时拦截，`WARN` 放行）。`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享时并入提交并登记 `docs/TREE.md`；仅本机启用时加入 `.gitignore` 或 `.git/info/exclude`。
 
 ---
 

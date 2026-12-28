@@ -1,16 +1,17 @@
 ---
-name: repo-contracts-guard
+name: keystone
 description: >-
-  跨语言仓库工程契约、L0/L1/L2 渐进式披露、静/热/冷文档分层（CORE、ARCHITECTURE、IDEAS、基线+增量 Spec、PROGRESS 驾驶舱、docs/tasks/、docs/archive/）与机械防腐化护栏技能。适用场景：
+  跨语言仓库工程契约、L0/L1/L2 渐进式披露、静/热/冷文档分层（CORE、ARCHITECTURE、IDEAS、基线+增量 Spec、PROGRESS 驾驶舱、docs/tasks/、docs/archive/）、机械防腐化护栏与纯 Markdown 伴生文档站技能。适用场景：
   （1）开启新项目时一键初始化 AGENTS.md、CORE.md、TREE.md、PROGRESS.md、INTERFACE_CONTRACTS.md、specs、adr、runbook 与守卫脚本（Bootstrap 冷启动）；
   （2）审计与瘦身存量仓库膨胀文档，将可检查规则迁入可执行脚本与单测（Audit & Harden）；
   （3）Milestone/单项结项冷归档（Mode C-1）或增量 Spec 达阈值合入基线主 Spec（Mode C-2）（Compact & Archive）；
-  （4）项目进行中将新踩的坑与工程教训按三层防复发精准沉淀，防止热区文档膨胀（Lesson Capture）。
+  （4）项目进行中将新踩的坑与工程教训按三层防复发精准沉淀，防止热区文档膨胀（Lesson Capture）；
+  （5）启动单仓纯 Markdown 伴生网站预览或导出离线静态站，实现“人读网站，Agent 读 Markdown”。
 ---
 
-# 仓库契约与机械防膨胀护栏（Repo Contracts Guard）
+# Keystone — 仓库契约、机械防膨胀护栏与伴生文档站
 
-将面向智能体的非结构化散文转化为**L0/L1/L2 渐进式披露、静/热/冷分层清晰、版本可追溯、由代码与脚本机械守卫**的仓库契约体系——在不挤爆上下文的前提下，让人类拥有一眼监工的纯 Markdown 驾驶舱，同时完整无损留存宪章、规格、调研与已结项执行事实。
+将面向智能体的非结构化散文转化为**L0/L1/L2 渐进式披露、静/热/冷分层清晰、版本可追溯、由代码与脚本机械守卫**的仓库契约体系——在不挤爆上下文的前提下，让人类拥有一眼监工的纯 Markdown 驾驶舱与零改造伴生文档站，同时完整无损留存宪章、规格、调研与已结项执行事实。
 
 ## 核心原则
 
@@ -69,32 +70,33 @@ description: >-
 ## Mode A：新项目冷启动初始化（Bootstrap）
 
 1. **确认最少必要信息**：项目名、初始版本号（默认 `v0.1`）、主技术栈、源码/测试根目录、是否创建 `docs/CORE.md` / `docs/ARCHITECTURE.md` / `docs/IDEAS.md`，及是否立即安装 Git `pre-commit` 与 Agent `Stop` 钩子。
-2. **基于 `./resources/` 同时创建目录与初始契约文件**：
-   - 根目录：`AGENTS.md`（[resources/AGENTS.md.tmpl](./resources/AGENTS.md.tmpl)）+ 软链 `CLAUDE.md`/`GEMINI.md -> AGENTS.md`；若为全新空白仓库，同时基于 [resources/README.md.tmpl](./resources/README.md.tmpl) 补齐最小 `README.md` 与 `.gitignore`（含 `*.sqlite*`/`.env`/`.DS_Store`）；
-   - `docs/TREE.md`（[resources/TREE.md.tmpl](./resources/TREE.md.tmpl)）、`docs/PROGRESS.md`（[resources/PROGRESS.md.tmpl](./resources/PROGRESS.md.tmpl)）、`docs/INTERFACE_CONTRACTS.md`（[resources/INTERFACE_CONTRACTS.md.tmpl](./resources/INTERFACE_CONTRACTS.md.tmpl)）；
-   - 推荐同步创建 `docs/CORE.md`（[resources/CORE.md.tmpl](./resources/CORE.md.tmpl)，宪章 L0 必读）；按项目复杂度可选创建 `docs/ARCHITECTURE.md`（[resources/ARCHITECTURE.md.tmpl](./resources/ARCHITECTURE.md.tmpl)）与 `docs/IDEAS.md`（[resources/IDEAS.md.tmpl](./resources/IDEAS.md.tmpl)）；
-   - `docs/specs/README.md`（[resources/SPECS_README.md.tmpl](./resources/SPECS_README.md.tmpl)）与 `docs/specs/{{VERSION}}-<slug>-spec.md`（[resources/SPEC.md.tmpl](./resources/SPEC.md.tmpl)；后续增量需求用 [resources/DELTA_SPEC.md.tmpl](./resources/DELTA_SPEC.md.tmpl)）、`docs/adr/README.md`（[resources/ADR_README.md.tmpl](./resources/ADR_README.md.tmpl)）、`docs/runbook/acceptance.md`（[resources/ACCEPTANCE_RUNBOOK.md.tmpl](./resources/ACCEPTANCE_RUNBOOK.md.tmpl)）；
-   - **空白仓路径与可选文档链接对齐（防 Day-0 断链与过期报错）**：凡未创建的可选文档（如 `CORE.md`、`ARCHITECTURE.md`、`IDEAS.md`）或尚未建立的清单/源码目录，必须同步从 `AGENTS.md`、`README.md`、`PROGRESS.md`、`CORE.md`、`ARCHITECTURE.md` 与 `docs/TREE.md` 中移除对应链接或条目，待实际创建时再补登；
-   - *按需目录*：`docs/research/`（[resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)）、`docs/tasks/`（[resources/TASK.md.tmpl](./resources/TASK.md.tmpl)）与 `docs/archive/` 均按需创建，不放空壳 `.gitkeep`，且在无文件时勿用裸目录反引号写入 `TREE.md`。
-3. **安装可执行守卫脚本与双层钩子**：复制 [scripts/check_docs_and_layout.py](./scripts/check_docs_and_layout.py) → `scripts/check-docs-and-layout.py`、[scripts/install_git_hooks.sh](./scripts/install_git_hooks.sh) → `scripts/install-git-hooks.sh` 与 [scripts/install_agent_hooks.sh](./scripts/install_agent_hooks.sh) → `scripts/install-agent-hooks.sh`（赋 `+x`，注意连字符文件名）；按需配 `.docguard.json`（键名速查见 [references/audit-rubric.md](./references/audit-rubric.md)）并登记 `TREE.md`；获批则装 Git `pre-commit` 与工作区 Agent `Stop` 钩子（`Stop` 钩子默认 fail-open 并支持 `SKIP_DOC_GUARDS=1`；`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享则并入提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude`）。
-4. **Day 0 绿灯验收**：运行 `python3 scripts/check-docs-and-layout.py`，确认 0 error / 0 warning。
+2. **用 `keystone init` 生成 15 项基线骨架，再由 Agent 补齐项目上下文**：
+   - 先确认 `command -v keystone` 可用，再运行 `keystone init --repo . --name "<项目名>" --version <vX.Y>`（默认安全跳过已有文件，不拷任何 Python 脚本、不建空壳目录；`--force` 仅覆写其余 11 份受管骨架 `.md`，跳过已有 `.gitignore` 与已有基线 Spec，对已有普通文件 `CLAUDE.md`/`GEMINI.md` 仍报冲突拒绝写入；若 `docs/specs/` 已有非 `README.md` 规格则复用并跳过生成）；若本机尚未安装 `keystone` 二进制，明确告知用户安装后再执行，严禁倒退回手抄旧 Python 脚本。
+   - 一次生成 15 项基线文件：根目录 `AGENTS.md`、`README.md`、`.gitignore` + 软链 `CLAUDE.md`/`GEMINI.md -> AGENTS.md`；`docs/{CORE,PROGRESS,TREE,IDEAS,INTERFACE_CONTRACTS,ARCHITECTURE}.md`；`docs/specs/README.md`、`docs/specs/<version>-<slug>-spec.md`、`docs/adr/README.md`、`docs/runbook/acceptance.md`。
+   - **Agent 补齐项目具体内容与红线**：将模板中的 `（待填：…）` 替换为本项目的真实技术栈、验收命令、源码目录与项目特有业务/安全红线；
+   - **空白仓路径与可选文档链接对齐（防 Day-0 断链与过期报错）**：凡决定不保留的可选文档（如 `CORE.md`、`ARCHITECTURE.md`、`IDEAS.md`）或尚未建立的清单/源码目录，必须同步删除文件并从 `AGENTS.md`、`README.md`、`PROGRESS.md`、`CORE.md`、`ARCHITECTURE.md` 与 `docs/TREE.md` 中移除对应链接或条目，待实际创建时再补登；
+   - *按需模板与目录*：后续新增增量需求用 [resources/DELTA_SPEC.md.tmpl](./resources/DELTA_SPEC.md.tmpl)，新增任务单用 [resources/TASK.md.tmpl](./resources/TASK.md.tmpl)，新增调研记录用 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)；`docs/research/`、`docs/tasks/` 与 `docs/archive/` 均按需创建，不放空壳 `.gitkeep`，且在无文件时勿用裸目录反引号写入 `TREE.md`。
+3. **按需配置 `.docguard.json` 与双层钩子（零脚本拷贝）**：
+   - 无需往目标仓库复制任何 Python 守卫脚本或 `.sh` 安装器；如需自定义白名单/源码根/阈值，在仓库根新增 `.docguard.json`（键名速查见 [references/audit-rubric.md](./references/audit-rubric.md)）并登记 `docs/TREE.md`；
+   - 获批则按 [references/hooks-setup.md](./references/hooks-setup.md) 配置 Git `pre-commit` 与工作区 Agent `Stop` 钩子（`Stop` 钩子默认 fail-open 并支持 `SKIP_DOC_GUARDS=1`；`.agents/hooks.json` 与 `.claude/settings.json` 随仓共享则并入提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude`）。
+4. **Day 0 绿灯验收**：运行 `keystone check --repo .`，确认 0 error / 0 warning；可按需运行 `keystone serve --repo . --open` 预览伴生文档站。
 
 ---
 
 ## Mode B：存量项目审计与机械化瘦身（Audit & Harden）
 
-执行前先读 [references/audit-rubric.md](./references/audit-rubric.md)。
+执行前先读 [references/audit-rubric.md](./references/audit-rubric.md)。**存量改造依赖 Agent 的语义理解与精准保留，绝不能用 `keystone init --force` 机械覆盖已有文档与仓库特有红线。**
 
 1. **只读盘点（严禁先改文件）**：统计所有 `.md`/规则/仓内 Skill 的行数与 UTF-8 字节数，按「重复代码 / 可机械化 / 不可简化判断与历史资产」三分类，向用户提交清晰的 **原文冷归档 / 合并去重 / 仅删废置一次性日志** 方案与守卫清单（存量仓已有的 `docs/product-research/`、`docs/references/` 兼容保留，不必强行搬家）。
 2. **等待用户明确拍板**后动手。
 3. **先建护栏 → 再重组去重与基线对齐**：
-   - 安装 `scripts/check-docs-and-layout.py`、可选 `scripts/install-git-hooks.sh` 与 `scripts/install-agent-hooks.sh`（钩子留到步骤 4 全绿后再启用），补齐 `CLAUDE.md`/`GEMINI.md -> AGENTS.md` 软链与语言原生守卫单测；
-   - 按受管目录重组，以 `docs/TREE.md` 为唯一双向校验索引（从热到冷排布、每条带检索导向一句话摘要）；
-   - **逐份对照基线补齐**：对照 [resources/AGENTS.md.tmpl](./resources/AGENTS.md.tmpl) 与 [references/audit-rubric.md](./references/audit-rubric.md) 补齐 L0/L1/L2 路由、4 条通用判断基线、全状态面收口与本项目特有红线；
+   - 验证 `keystone check --repo .`（对已自带 `scripts/check-docs-and-layout.py` 与 `.docguard.json` 的旧仓：`keystone check` 100% 兼容 `.docguard.json`，可先双轨并跑验证，未经用户明确拍板不擅自删除旧 CI/脚本），补齐 `CLAUDE.md`/`GEMINI.md -> AGENTS.md` 软链与语言原生守卫单测（钩子留到步骤 4 全绿后再启用）；
+   - 按受管目录重组（若需补齐尚不存在的骨架文件，可先运行无 `--force` 的 `keystone init --repo .` 安全跳过全部已有文件，再由 Agent 补齐内容），以 `docs/TREE.md` 为唯一双向校验索引（从热到冷排布、每条带检索导向一句话摘要）；
+   - **逐份对照基线补齐（保留仓内特有红线）**：对照 [references/audit-rubric.md](./references/audit-rubric.md) §3.5 契约基线对齐核对清单，补齐 `AGENTS.md` 中的 L0/L1/L2 路由、4 条通用判断基线、全状态面收口与**本项目既有业务/安全红线**；
    - 复用 **Mode C-1 / Mode C-2** 完成旧执行详单归档、看板折叠及（若有堆积）增量 Spec 合入。
 4. **两步原子提交与实证汇报**：
-   - 优先「Commit 1：守卫脚本与测试 → 拿真实短 SHA 填入 `docs/PROGRESS.md` → Commit 2：文档重组与看板（若工作区 Agent `Stop` 钩子拟随仓共享，在 Commit 2 前安装并一并提交、登 `TREE.md`；仅本机启用则先入 `.gitignore`/`.git/info/exclude` 后再装钩子）→ 启用本机 `pre-commit` 钩子」，**禁留 `见提交` / `TBD` 占位符**；
-   - 运行守卫与全量编译/测试（编译/测试 0 error / 0 warning；文档守卫 0 error、0 断链，遇预算/活跃 Spec 软 `WARN` 按 Mode C-1/C-2 处置或说明），按 `audit-rubric.md §4` 汇报 4 组前后 UTF-8 字节对比与剩余文本上下文价值论证。
+   - 优先「Commit 1：`.docguard.json` 与原生架构守卫测试 → 拿真实短 SHA 填入 `docs/PROGRESS.md` → Commit 2：文档重组与看板（若工作区 Agent `Stop` 钩子拟随仓共享，在 Commit 2 前按 [references/hooks-setup.md](./references/hooks-setup.md) 配置并一并提交、登 `TREE.md`；仅本机启用则先入 `.gitignore`/`.git/info/exclude` 后再配钩子）→ 启用本机 `pre-commit` 钩子」，**禁留 `见提交` / `TBD` 占位符**；
+   - 运行 `keystone check --repo .` 与全量编译/测试（编译/测试 0 error / 0 warning；文档守卫 0 error、0 断链，遇预算/活跃 Spec 软 `WARN` 按 Mode C-1/C-2 处置或说明），按 `audit-rubric.md §4` 汇报 4 组前后 UTF-8 字节对比与剩余文本上下文价值论证。
 
 ---
 
@@ -107,11 +109,26 @@ description: >-
    - 将已结项的 `docs/tasks/<topic>.md` 头部状态改为 `[历史归档]` 后**原文不压缩迁入 `docs/archive/`**（同属第 2 层，使用 `../` 规范写的出链零修改），并全局检索更新全仓（含 `PROGRESS.md`、`IDEAS.md` 及既有 `docs/archive/`）指向原路径的入链；
    - 若旧仓尚有直接展开在 `PROGRESS.md` §3 的历史执行清单，结项时整段原文切出至 `docs/archive/<milestone>-execution-log.md`（头部标 `[历史归档]`，深度 1→2 文内相对链接补一层 `../`）；同时在 `PROGRESS.md` 保留折叠前完整快照 `git show <sha>:docs/PROGRESS.md` 指针作双保险。
 2. **折叠活看板并收口全状态面**：更新 `PROGRESS.md` 顶部「驾驶舱速览」；**Milestone 结项**在 Milestone 总览表折叠为 1 行（附归档链接与真实 commit SHA），**非 Milestone 独立 `docs/tasks/` 结项**则从 §3 移除并在近 8 条交接留 1 行（附归档链接与真实 SHA，单行 `≤ 600` B）；同步核对 `IDEAS.md`、活跃 Spec 状态与 `adr/README.md`。
-3. **同步索引与复验**：同步更新 `docs/TREE.md`（若最后一个 `docs/tasks/*.md` 已迁走，确保无裸目录反引号残留），运行 `python3 scripts/check-docs-and-layout.py` 确认 0 error、0 断链且 `PROGRESS.md` 预算告警消除。
+3. **同步索引与复验**：同步更新 `docs/TREE.md`（若最后一个 `docs/tasks/*.md` 已迁走，确保无裸目录反引号残留），运行 `keystone check --repo .` 确认 0 error、0 断链且 `PROGRESS.md` 预算告警消除。
 
 ### Mode C-2：增量 Spec 合入基线（Spec Compaction）
-触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，`check-docs-and-layout.py` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
+触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，`keystone check` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
 
 1. **吸收进基线主 Spec**：新需求将使活跃 Spec `> 4` 份时，先将**已验收落地**的旧增量中长期有效的产品行为、边界规则与 DoD 吸收进现行（或新版）基线主 Spec，再为新需求新建增量 Spec（不把未实现需求塞进定稿基线）；若既有增量均未验收，优先推进收口或经人拍板在 `.docguard.json` 临时调高软阈值，严禁强行合入未验收规格；同步核对 `docs/ARCHITECTURE.md`、`docs/INTERFACE_CONTRACTS.md` 与（若有）条款追踪测试映射表。
 2. **增量原文冷归档与入链同步（不删除、0 断链）**：将已合入的增量 Spec 头部状态改为 `[已合入 vX.Y · 历史归档]`（附基线主 Spec 链接），直接从 `docs/specs/` 迁入扁平的 `docs/archive/`（因文内同级引用已用 `../specs/...`，出链零修改）；随后全局检索并更新全仓（含 `PROGRESS.md`、`IDEAS.md`、`docs/tasks/`、既有 `docs/archive/` 及含具体增量链接的 `AGENTS.md`）指向原 `specs/<delta>.md` 路径的入链。
-3. **同步索引与复验**：更新 `docs/TREE.md`（在冷归档区标 `[已合入 vX.Y · Spec]`），运行 `python3 scripts/check-docs-and-layout.py` 确认 0 error、0 断链且活跃 Spec 告警消除。
+3. **同步索引与复验**：更新 `docs/TREE.md`（在冷归档区标 `[已合入 vX.Y · Spec]`），运行 `keystone check --repo .` 确认 0 error、0 断链且活跃 Spec 告警消除。
+
+---
+
+## 伴生文档站预览与离线静态导出（Companion Site：`serve` & `build`）
+
+无需 YAML Frontmatter、无需 `_index.md`、无需修改目标仓库任何文件，用同一二进制 `keystone` 直接将仓库纯 Markdown 渲染为工程记忆伴生站：
+
+| 命令 | 典型用法 | 行为边界与退出码 |
+| :--- | :--- | :--- |
+| `keystone serve` | `keystone serve --repo . --addr 127.0.0.1:4173 --open` | 启动本机回环热更新伴生站（500ms 双快照轮询 SSE、9 工程栏目与状态总览表、本地秒搜、本地 `mermaid@11.17.2`、零外网 CDN）；**对目标仓严格只读**。退出码：`0` 正常、`1` 运行错误、`2` 参数非法 |
+| `keystone build` | `keystone build --repo . --out /tmp/keystone-site` | `--out` **必填**；导出零 CDN、全相对路径静态站（支持根路径 HTTP、子路径 HTTP 与 `file://` 双击打开）。仅向不存在/空/含 `.keystone-site` 标记且不与源仓互相包含的目录原子发布（支持 macOS/Linux `amd64`/`arm64`）；**对源仓严格只读**。退出码：`0` 成功、`1` 失败/安全拒绝、`2` 参数非法 |
+| `keystone check` | `keystone check [--repo <dir>] [--config <path>] [--hook <antigravity-stop\|claude-stop>]` | 执行全量目录、预算、`TREE.md` 双向、0 断链与状态同步守卫（100% 兼容 `.docguard.json`，自定义正则为 Go RE2 语法）；**严格只读**。CLI 退出码：`0` 通过、`1` 违规、`2` 参数/配置错；Hook 恒退出 `0` 输出 JSON |
+| `keystone init` | `keystone init [--repo .] [--name "<名>"] [--version v0.1] [--force]` | 生成 15 项基线骨架与软链（不拷 Python 脚本）；默认跳过已有文件，`--force` 仅覆写其余 11 份骨架 `.md`（仍跳过 `.gitignore` 与已有基线 Spec，并硬拒覆盖普通文件 `CLAUDE.md`/`GEMINI.md`）。退出码：`0` 成功、`1` 冲突/写错、`2` 参数非法 |
+
+> **旧仓向后兼容提示**：若目标仓库已有 `scripts/check-docs-and-layout.py` 与 `.docguard.json`，`keystone check` 与 `keystone serve` 均可直接零改造只读运行；切至 `keystone check` 前先双轨核对一致，未经用户确认不擅自删除旧脚本或 CI 配置。
