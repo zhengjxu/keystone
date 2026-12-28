@@ -1,0 +1,41 @@
+# {{PROJECT_NAME}} — 跨会话 / 跨 Harness 开发入口
+
+> 共用入口：`CLAUDE.md`、`GEMINI.md` 软链至此。
+<!-- 冷启动渲染提示（渲染完成后删除）：若本仓未创建 docs/CORE.md / docs/ARCHITECTURE.md / docs/IDEAS.md，请先删除下方对应链接，待创建时补回 -->
+
+## 1. 渐进式披露路由（L0 必读 → L1 扫地图 → L2 命中加载，拒绝开局全量灌入）
+- **L0 · 每次会话必读**：本文件 + [docs/CORE.md](docs/CORE.md)（项目宪章：使命愿景、核心原则、价值观与明确长期非目标）。
+- **L1 · 接手任务先扫驾驶舱与索引**：
+  1. [docs/PROGRESS.md](docs/PROGRESS.md) — 人类驾驶舱首页（顶部 10 秒看全局焦点与待人工介入 + 全局里程碑 + 活跃任务概要 + 近 8 条交接）。
+  2. [docs/TREE.md](docs/TREE.md) — 全仓双向校验索引地图（热在前、冷在后，先扫检索导向一句话摘要，再精准打开目标文件）。
+  3. 专题索引与约定（按需扫表）：[docs/IDEAS.md](docs/IDEAS.md)（想法收件箱）· [docs/adr/README.md](docs/adr/README.md)（架构决策索引与模板）· [docs/specs/README.md](docs/specs/README.md)（Spec 选用规则与基线/增量骨架）。
+- **L2 · 按任务命中后加载全文**：
+  - 改协议/接口/Schema 前必读：[docs/INTERFACE_CONTRACTS.md](docs/INTERFACE_CONTRACTS.md)（无变更台账、无抄码）；
+  - 动系统拓扑/模块结构时读：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)（纯架构与数据流图）；
+  - 开发/验收/运维按索引打开命中的单篇：[{{VERSION}} 基线 Spec](docs/specs/{{VERSION}}-{{PROJECT_SLUG}}-spec.md) / 增量专项 Spec · [验收与运维手册](docs/runbook/acceptance.md) · `docs/tasks/` 活跃任务单；
+  - *无损冷归档区*：`docs/research/`（竞品对比、技术调研与外部原件）、`docs/archive/`（已结项执行单与已合入历史 Spec）及 `Superseded` ADR **永不默认加载**，仅回溯核查时按索引查阅。
+
+## 2. 自动化门禁（机械守卫优先于文字记忆）
+- 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`；项目构建/测试：`{{VERIFY_CMD}}`；可选钩子：`./scripts/install-git-hooks.sh`（提交前）· `./scripts/install-agent-hooks.sh`（会话结束前 `Stop` 拦截）。
+- 根目录与 `docs/` 白名单、`AGENTS.md`/`CORE.md`/`PROGRESS.md` 预算、`TREE.md` 双向同步、ADR/TREE 状态列、占位符/SHA、归档落位、活跃 Spec 合并提醒、0 断链与反流水账已由守卫脚本机械拦截；代码架构与安全边界同步落入项目原生单测。
+
+## 3. 自动化无法替代的工程判断与经验沉淀
+- **`Spec-Anchored`（规格锚定）与单一索引红线**：**无论代码开发、配置调整、调研分析、测试验证、发布运维还是外部文档归档，均无例外遵守“文档先行 → 实施验证 → 回刷文档”与“每类内容只有一个去处”**——
+  - **先锚定再动手，改完必回刷**：按实际语义定级（唯一试金石：**改完后既有 Spec 正文是否还能完整、准确描述当前系统**；兼有纠偏与新/改语义时整体按语义变更处理，不套用纯纠偏豁免）。尚无定稿基线时首建基线 Spec；**已有定稿基线时，凡新增功能，或新增/改变既有 Spec 覆盖的行为、故障/状态语义或已写入 Spec 的架构/契约约束，实施前必须新建或补充同主题活跃增量 Spec（篇幅按需，骨架见 `docs/specs/README.md`），不得把新/改正文塞进定稿基线**（基线正文仅跨大版本演进、Mode C-2 合入或无语义导航勘误可改）；跨模块/架构重构、调研或重大 SOP 变更，实施前按需先锚定对应受管文档（`INTERFACE_CONTRACTS.md` / `ARCHITECTURE.md` / `docs/adr/NNNN-*.md` / `docs/runbook/` / `docs/research/`），目录/文件变动时同步 `TREE.md`，完成后回刷对应受管文档与 §4.3 状态面；
+  - **轻量豁免**：只读问答、常规单次跑测，以及**既有 Spec 逐条依然为真**的纯恢复原契约纠偏、不触碰 Spec 条款的纯内部重构、1~2 行纯微修或纯排查调研免造新 Spec（仍须核验既有契约并补测试；涉及目录、架构边界或权威源码路径仍同步对应受管文档与 `TREE.md`；需推进/验收时按下一条落 `docs/tasks/` 并锚定既有 Spec）；
+  - **规格、概要与流水账三层分离**：`docs/specs/` 只写目标行为、边界与 DoD，禁写施工流水；**除单回合 1~2 行纯微修（无后续跟踪/验收需求）外，凡需推进、排查、验证或跨回合跟进的工作，实施前均新建或续写同主题 `docs/tasks/<topic>.md` 记录完整流水账**（单次纯只读调研直接落 `docs/research/`，无需另建 `docs/tasks/`）；`docs/PROGRESS.md` §3 只写各活跃任务的现状概要与跳转链接（不限死 1 行、不堆流水账），顶部「驾驶舱速览」只写全局焦点与待人工介入；
+  - **严格分栏与单一索引**：新增或迁移文档禁平铺 `docs/` 一级目录（受管文件除外）或自造野目录；竞品对比、调研与外部原件入 `docs/research/`；瞬时想法与非本轮遗留追加 1 行至 `docs/IDEAS.md`（`inbox` 人机可录，终态由人拍板）；全部文件登记 `docs/TREE.md` 并附检索导向一句话摘要；**`README.md` 面向人类做项目简介与顶层导航（不限篇幅），严禁充当逐文件清单**。
+- **小步串行、验收规则与实时刷新**：
+  - 大任务拆小步串行推进，派活带可执行 DoD；
+  - 验收必须先逐条核对 Spec 功能达成与强断言测试覆盖，再看测试绿灯与截图；
+  - 推进中每完一小步或切换上下文前实时刷新 `docs/tasks/`，阶段变化或遇阻塞/待人工介入同步刷新 `docs/PROGRESS.md` 顶部「驾驶舱速览」。
+- **同类通查与三层防复发沉淀**：
+  - 指出一处遗漏立即通查同类；
+  - 纠错或踩坑按三层闭环——**① 改类型/结构 → ② 补守卫测试与脱敏夹具（报错写清改法）→ ③ 必须落文字时精准分流（外部事实/决策/架构/规格/排障入 Contract/ADR/Architecture/Spec/Runbook ＞ 跨仓判断才入本文件 ＞ 过程细节入热区并结项冷归档至 `docs/archive/` 与 Git）**。
+- **项目特有红线（可选）**：（填写本项目无法机械化的安全、数据或审批红线；无则删除本行）
+
+## 4. 会话结束前交接
+1. **无论本次是否执行 `git commit`**，文档、目录、`README.md` 或脚本改动结束回复前必跑 `python3 scripts/check-docs-and-layout.py`（确保 0 error，遇预算/活跃 Spec 软 `WARN` 按 Mode C-1/C-2 处置或在交接中说明），任何代码改动结束回复前必跑 `{{VERIFY_CMD}}`（确保 0 error / 0 warning）；
+2. **需要提交时**，按任务粒度做原子 `git commit`（先提交代码/守卫拿到真实短 SHA，再更新看板，禁留 `见提交` 占位符）；
+3. **全状态面收口（6 项核对）**：按触及面更新 [docs/PROGRESS.md](docs/PROGRESS.md)（顶部驾驶舱速览、里程碑态与近 8 条交接，未验证不标 `DONE`；1~2 行纯微修仅留原子提交可免占交接槽位），并同步核对活跃 `docs/tasks/`、`docs/IDEAS.md`、活跃 Spec（状态标与 DoD）、`docs/adr/README.md`（含旧 ADR `Superseded` 双向标记）与 `docs/TREE.md`（版本号与状态列）；
+4. **冷归档与合入**：Milestone 结项走 Mode C-1 原文迁 `docs/archive/` 并在总览表折叠 1 行，非 Milestone 独立 `docs/tasks/` 结项从 §3 移除并在交接表留 1 行；活跃 Spec（基线 + 活跃增量，不含 `README.md` 与历史归档）达合并门槛（大版本收口 / `> 4` 份 / 覆盖旧增量）先合入已验收旧增量走 Mode C-2 归档原文并更新全仓入链（未验收增量禁强行合入）。

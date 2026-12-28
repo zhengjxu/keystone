@@ -1,6 +1,6 @@
-# 代码级机械守卫速查表（`keystone check` 的原生单测搭档）
+# 代码级机械守卫速查表（`check-docs-and-layout.py` 的原生单测搭档）
 
-`keystone check` 负责跨语言的文档、链接、`TREE.md` 同步与目录卫生（`< 1 s`）。
+`scripts/check-docs-and-layout.py` 负责跨语言的文档、链接、`TREE.md` 同步与目录卫生（`< 1 s`）。
 对于**代码架构红线与高频 Bug 回归**，应进一步落入项目原生测试套件，让违规在编译期、单测或 `pre-commit` 中立即报错并指明改法。
 
 ---
@@ -33,6 +33,6 @@
 
 ## 3. 保持 `pre-commit` 足够轻快（`< 2–3` 秒）
 
-- `pre-commit` 默认必跑 `keystone check`（约 `0.1–0.3 s`）；
-- 仅当原生架构守卫测试增量耗时 `< 3 s` 时，才将其一并加入 `.git/hooks/pre-commit`；较慢的集成/端到端测试留在 `scripts/verify.sh` 与 CI；
+- `pre-commit` 默认必跑 `python3 scripts/check-docs-and-layout.py`（约 `0.1–0.3 s`）；
+- 仅当原生架构守卫测试增量耗时 `< 3 s` 时，才通过 `./scripts/install-git-hooks.sh --extra-cmd "..."` 接入 `pre-commit`；较慢的集成/端到端测试留在 `scripts/verify.sh` 与 CI；
 - 始终保留应急逃生通道（`SKIP_DOC_GUARDS=1 git commit ...`），方便特性分支临时保存进度。

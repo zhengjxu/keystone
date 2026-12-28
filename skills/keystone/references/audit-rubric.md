@@ -11,7 +11,7 @@
 | 类别 | 判定特征 | 处置动作 |
 | :--- | :--- | :--- |
 | **1. 重复代码 / 类型** | 大段抄写结构体/枚举/接口/SQL DDL、与真实磁盘易漂移的手工文件列表、重复复述源码里的默认值 | 删除抄写代码块，改为 1 行「权威源码路径映射表」；目录清单统一交给双向守卫的 `docs/TREE.md` |
-| **2. 可机械强制执行** | 目录深度、禁入临时/敏感文件、模块依赖方向、禁用不安全 API/UI 写法、工具/RPC 跨端同步、0 断链、反流水账与看板体积 | **先**转化为编译器类型、Linter、原生架构测试或 `keystone check`（报错写清改法），**再**删掉冗余文字或浓缩为指向测试名的 1 句话 |
+| **2. 可机械强制执行** | 目录深度、禁入临时/敏感文件、模块依赖方向、禁用不安全 API/UI 写法、工具/RPC 跨端同步、0 断链、反流水账与看板体积 | **先**转化为编译器类型、Linter、原生架构测试或 `scripts/check-docs-and-layout.py`（报错写清改法），**再**删掉冗余文字或浓缩为指向测试名的 1 句话 |
 | **3. 不可简化判断 / 历史资产** | 项目宪章与长期非目标（`CORE`）、纯系统架构与数据流（`ARCHITECTURE`）、为什么选 A 否决 B（`ADR`）、外部宿主怪癖（`INTERFACE_CONTRACTS`）、产品规格与 DoD（基线 + 增量 `Spec`）、待评估想法（`IDEAS`）、竞品与技术调研（`research`）、已结项执行事实（`archive`）、可复用运维/验收 SOP（`runbook`）、无法机械化的执行纪律（`AGENTS.md`）、当前实时态（`PROGRESS.md` / `tasks`） | **L0/L1/L2 渐进式披露 + 静/热/冷分层留存**：`AGENTS.md` 与 `CORE.md` 为极薄 L0 必读；`PROGRESS.md` 与 `TREE.md` 为 L1 驾驶舱与索引地图；其余按需命中再加载；历史 Spec、调研、`Superseded` ADR 与已结项执行详单**原文迁入冷归档区**，豁免体积上限、移出默认入口 |
 
 ---
@@ -32,11 +32,11 @@
 | 现行 ADR（`docs/adr/*.md`，不含 `README.md` 与已取代旧篇） | 单篇 `≤ 6,144` UTF-8 字节；强制 `docs/adr/README.md` 与磁盘 ADR 双向同步，且 `Superseded` 状态在 ADR 头部与索引表双向一致 | 倒逼每篇 ADR 聚焦「背景 / 决策 / 否决方案 / 后果与约束」，杜绝漏登索引与单边 `Superseded` 漂移 |
 | 冷归档区（`docs/archive/`、`docs/research/`、兼容旧仓 `docs/product-research/`/`docs/references/`、归档 `docs/specs/`、`Superseded` ADR） | **不限制体积**（原文永久留存）；**仍强制 0 断链（校验相对目标文件存在，不含 `#heading` 锚点）与 `TREE.md` 同步** | 新项目统一调研至 `docs/research/`，历史文档物理扁平留存于 `docs/archive/`（深度 2，0 断链） |
 | 仓库卫生 | `docs/` 最大深度 `≤ 2` 且路径禁含空格；`docs/` 一级目录白名单（`PROGRESS.md`/`TREE.md`/`INTERFACE_CONTRACTS.md`/`CORE.md`/`ARCHITECTURE.md`/`IDEAS.md`）与受管子目录白名单；根目录文件白名单；`CLAUDE.md`/`GEMINI.md` 软链指向 `AGENTS.md`；禁跟踪 `*.sqlite*`/`*.db`/`*.sock`/`*.tmp`/`*.log`/非包管理 `*.lock`/`.DS_Store`/`.env` 及除示例模板外的 `.env.*` | 从源头机械拦截目录野生长与仓腐化 |
-| 运行期钩子（可选） | 按 [hooks-setup.md](./hooks-setup.md) 在 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）配置 `Stop` 钩子（**fail-open**：缺 `keystone` 二进制/防循环标志 `continuationActive` & `stop_hook_active`/异常中断/`SKIP_DOC_GUARDS=1` 均返回 `{}`） | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 拦截，`WARN` 放行）；两份配置文件随仓共享则提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude` |
+| 运行期钩子（可选） | `install-agent-hooks.sh` 安装 Antigravity（`.agents/hooks.json`）与 Claude Code（`.claude/settings.json`）`Stop` 钩子，调用 `--hook antigravity-stop\|claude-stop`（**fail-open**：缺 `python3`/缺脚本/防循环标志 `continuationActive` & `stop_hook_active`/异常中断/`SKIP_DOC_GUARDS=1` 均返回 `{}`） | 拦截**不执行 `git commit`** 的日常会话偏离（仅 `FAIL` 拦截，`WARN` 放行）；两份配置文件随仓共享则提交并登 `TREE.md`，仅本机启用则加入 `.gitignore` 或 `.git/info/exclude` |
 
 ### `.docguard.json` 常用覆盖键速查（放在仓库根目录并登记进 `docs/TREE.md`）
 
-> 凡以 `extra_` 开头的列表键（如 `extra_allowed_root_files`、`extra_tree_indexed_dirs`、`extra_banned_active_patterns`）会**追加合并**到默认值，无需抄写整张默认表；不带 `extra_` 则整体覆盖（同现时固定先覆写再合并去重）。未知键、类型不匹配或非 Go RE2 语法正则会直接报错退出 `2`（以 `$` 或 `_` 开头的注释键自动忽略）；100% 兼容既有 `repo-contracts-guard` `.docguard.json` 配置。
+> 凡以 `extra_` 开头的列表键（如 `extra_allowed_root_files`、`extra_tree_indexed_dirs`、`extra_banned_active_patterns`）会**追加合并**到默认值，无需抄写整张默认表；不带 `extra_` 则整体覆盖。未知键或类型不匹配会直接报错（以 `$` 或 `_` 开头的注释键自动忽略）；全量默认键见 `scripts/check-docs-and-layout.py` 中的 `DEFAULT_CONFIG`。
 
 | 键名 | 类型 | 典型用途 |
 | :--- | :--- | :--- |
@@ -56,7 +56,7 @@
 | `source_roots` / `two_level_source_roots` | `string[]` | 配置需登记进 `TREE.md` 的源码根与二级子系统目录（默认仅 `["Sources"]` 检二级） |
 | `extra_ignored_dir_names` / `extra_forbidden_lock_exceptions` | `string[]` | 额外跳过扫描目录（如 `.cache`、`vendor`）或放行合法包管理 `.lock` 文件 |
 | `extra_archive_prefixes` / `extra_archive_paths` | `string[]` | 扩充免体积限制的冷归档目录或单文件（不带 `extra_` 则整体覆盖默认归档前缀） |
-| `extra_banned_active_patterns` | `({pattern, reason}\|string)[]` | 封杀某条已证实错误/过时的历史说法回流到活跃文档（Go RE2 正则语法） |
+| `extra_banned_active_patterns` | `({pattern, reason}\|string)[]` | 封杀某条已证实错误/过时的历史说法回流到活跃文档 |
 
 ```json
 {

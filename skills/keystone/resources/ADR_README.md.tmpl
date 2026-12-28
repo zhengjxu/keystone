@@ -1,0 +1,35 @@
+# ADR — 架构决策记录（Architecture Decision Records）
+
+> **原则**：每次重大技术选型或架构折衷必须形成一条编号 ADR，明确记录「为何选 A、为何否决 B、哪些边界不可回退」，只追加不改写，防止跨会话盲目推翻已实测验证的设计。新增替代性 ADR 推翻旧方案时，必须**双向标注**——在旧 ADR 头部状态行与下方决策索引表同时标明 `Superseded by ADR-XXXX` 并原文留档，并同步更新 `docs/TREE.md` 状态列。全仓导航见 [TREE.md](../TREE.md)。
+
+## 决策索引
+
+| 编号 | 标题 | 状态 | 日期 |
+| :--- | :--- | :---: | :--- |
+| *(待新增 ADR-0001)* | — | — | — |
+<!-- 新增 ADR 时请用相对 Markdown 链接替换占位行，例如：| [ADR-0001](0001-short-kebab-title.md) | 选型标题 | Accepted | 2026-01-01 | -->
+
+---
+
+## 新增 ADR 模板
+
+文件命名：`docs/adr/NNNN-short-kebab-title.md`（现行 ADR 保持精炼 `≤ 6 KiB`；可选状态值：`Proposed` / `Accepted` / `Rejected` / `Superseded by ADR-XXXX`——**仅在被新 ADR 正式取代时才写入 `Superseded`，勿在现行 ADR 状态行残留该字样**）。
+
+```markdown
+# ADR-NNNN: <决策标题>
+
+- **状态**：Accepted
+- **日期**：YYYY-MM-DD
+
+## 背景（Context）
+描述触发决策的真实约束、环境事实或痛点。
+
+## 决策（Decision）
+清晰陈述最终选定的方案。
+
+## 否决的备选方案（Rejected Alternatives）
+逐项列出为什么不选其他常见方案，防止后续会话误改回去。
+
+## 后果与约束（Consequences & Invariants）
+列出本决策带来的红线、权衡及对应的机械守卫测试。
+```
