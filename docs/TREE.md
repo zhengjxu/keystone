@@ -24,6 +24,7 @@
 | `docs/INTERFACE_CONTRACTS.md` | 现行 · 改接口必读 | 调整 `keystone`（`init`/`check`/`serve`/`build`）CLI 契约、纯 Markdown 解析规则、`.docguard.json` 兼容或静态导出不变量前必读 |
 | `docs/ARCHITECTURE.md` | 现行 · 动架构时读 | 调整 Go 包拓扑、嵌入式前端资产、只读安全边界或数据流时读（纯技术架构蓝图） |
 | `docs/specs/v0.1-context-infra-spec.md` | 现行基线 · 已拍板 | 开发或验收 `v0.1` 全部功能（F1–F6，已合入 M3 规格与 `keystone` 统一命名）与 DoD 时必读 |
+| `docs/specs/v0.1-html-comments-spec.md` | 增量现行 · 基于 v0.1 | 调整或验收 Markdown HTML 注释 `<!-- ... -->` 静默剔除行为与边界时读 |
 | `docs/runbook/acceptance.md` | 现行 · Ops | 执行本地门禁、安装双层钩子、双仓只读狗粮验收或发布前核查时读 |
 | `README.md` | 现行 · 对外总览 | 面向人类读者的项目简介、设计理念与顶层导航（不限篇幅，不充当逐文件清单） |
 

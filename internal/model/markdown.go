@@ -50,7 +50,7 @@ func (d *Doc) analyze() {
 		d.lines[i].code = true
 	}
 	ast.Walk(root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if kind := n.Kind(); entering && (kind == ast.KindFencedCodeBlock || kind == ast.KindCodeBlock) {
+		if kind := n.Kind(); entering && (kind == ast.KindFencedCodeBlock || kind == ast.KindCodeBlock || kind == ast.KindHTMLBlock) {
 			mark(n.Pos()) // 围栏的开头不在 Lines 之内
 			for i := range n.Lines().Len() {
 				mark(n.Lines().At(i).Start)

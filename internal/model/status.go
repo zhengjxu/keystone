@@ -74,7 +74,7 @@ func toneOf(texts ...string) Tone {
 // Badge 识别整格状态词：除 emoji 外只允许尾随 by ADR-NNNN 或全角括号说明。单元格只能由文字、强调、
 // 行内代码以及 also 中的节点组成；删除线等其余标记会改变语义，一律不算。
 func Badge(cell ast.Node, source []byte, also ...ast.NodeKind) (Status, bool) {
-	if !consistsOf(cell, append(also, ast.KindText, ast.KindEmphasis, ast.KindCodeSpan)) {
+	if !consistsOf(cell, append(also, ast.KindText, ast.KindEmphasis, ast.KindCodeSpan, ast.KindRawHTML)) {
 		return Status{}, false
 	}
 	text := strings.TrimSpace(strings.Map(func(r rune) rune {

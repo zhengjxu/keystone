@@ -268,3 +268,30 @@ func TestStatusColumnIsChosenByCharactersNotBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLCommentsIgnoredByScan(t *testing.T) {
+	site := scan(t, map[string]string{
+		"README.md": "<!-- # 假项目名 -->\n# 真项目名 <!-- 附注 -->\n",
+		"docs/TREE.md": "<!-- 当前现行最新版本：v9.9 -->\n> 当前现行最新版本：v0.1\n\n" +
+			"| 路径 | 状态 | 摘要 |\n| - | - | - |\n| `docs/specs/a.md` | 现行 | 真摘要 <!-- 注 --> |\n\n" +
+			"<!-- 模板示例表：\n| 路径 | 状态 | 摘要 |\n| - | - | - |\n| `docs/specs/a.md` | 历史归档 | 假摘要 |\n-->\n",
+		"docs/specs/a.md": "<!--\n# 假标题\n**状态**：[历史归档]\n-->\n# 真规格 <!-- 标题注 -->\n",
+		"docs/adr/README.md": "| 编号 | 标题 | 状态 | 日期 |\n| - | - | - | - |\n| *(待新增)* | — | — | — |\n" +
+			"<!-- 例如：| [ADR-0001](0001-a.md) | 假 | Accepted | 2020-01-01 | -->\n",
+		"docs/adr/0001-a.md": "# ADR-0001\n",
+		"docs/PROGRESS.md": "## 里程碑总览\n\n| 名称 | 状态 | 说明 |\n| - | - | - |\n| M1 <!-- 注 --> | DONE <!-- 注 --> | 完成 |\n",
+	})
+	if site.Name != "真项目名" || site.Version != "v0.1" {
+		t.Fatalf("site = %q %q", site.Name, site.Version)
+	}
+	spec := site.Doc("docs/specs/a.md")
+	if spec.Title != "真规格" || spec.Cold || spec.Summary != "真摘要" || spec.StatusIn(Specs).Tone != Done {
+		t.Errorf("spec 解析受注释污染: title=%q cold=%v summary=%q status=%+v", spec.Title, spec.Cold, spec.Summary, spec.StatusIn(Specs))
+	}
+	if adr := site.Doc("docs/adr/0001-a.md"); adr.Date != "" {
+		t.Errorf("ADR 不应从注释示例行提取日期: %q", adr.Date)
+	}
+	if it := site.Cockpit.Milestones.Items[0]; it.Name != "M1" || it.Status.Tone != Done {
+		t.Errorf("里程碑解析异常: %+v", it)
+	}
+}

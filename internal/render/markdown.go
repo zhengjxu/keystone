@@ -86,6 +86,8 @@ func (a *article) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindHeading, a.heading)
 	reg.Register(ast.KindCodeBlock, a.code)
 	reg.Register(ast.KindFencedCodeBlock, a.code)
+	reg.Register(ast.KindHTMLBlock, a.omit)
+	reg.Register(ast.KindRawHTML, a.omit)
 	reg.Register(ast.KindLink, a.link)
 	reg.Register(ast.KindAutoLink, a.autoLink)
 	reg.Register(ast.KindImage, a.image)
@@ -211,6 +213,10 @@ func (a *article) cell(w util.BufWriter, source []byte, n ast.Node, entering boo
 		}
 	}
 	return ast.WalkContinue, nil
+}
+
+func (a *article) omit(_ util.BufWriter, _ []byte, _ ast.Node, _ bool) (ast.WalkStatus, error) {
+	return ast.WalkSkipChildren, nil
 }
 
 func esc(s string) string { return html.EscapeString(s) }

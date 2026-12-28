@@ -1,6 +1,7 @@
 package model
 
 import (
+	"bytes"
 	"html"
 	"regexp"
 	"strings"
@@ -15,8 +16,8 @@ import (
 )
 
 // 全站只有这一套 Markdown 规则：标题、状态与表格的提取和正文渲染都由它解析，显示才不会互相矛盾。
-// 解析器逐项列出而不用默认组合，是为了去掉 HTMLBlock 与 RawHTML：原始 HTML 从未被识别，
-// 自然按文字显示，仅 <br> 由 lineBreak 放行。
+// 解析器逐项列出而不用默认组合，是为了去掉通用 HTMLBlock 与 RawHTML：其余原始 HTML 从未被识别，
+// 自然按文字显示；仅 <br> 由 lineBreak 放行，<!-- ... --> 注释由 commentBlock/commentInline 识别后静默丢弃。
 var (
 	inlines = parser.WithInlineParsers(
 		util.Prioritized(extension.NewTaskCheckBoxParser(), 0),
@@ -24,6 +25,7 @@ var (
 		util.Prioritized(parser.NewLinkParser(), 200),
 		util.Prioritized(parser.NewAutoLinkParser(), 300),
 		util.Prioritized(lineBreak{}, 400),
+		util.Prioritized(commentInline{}, 401),
 		util.Prioritized(emphasis{parser.NewEmphasisParser()}, 500),
 		util.Prioritized(extension.NewStrikethroughParser(), 500),
 		util.Prioritized(extension.NewLinkifyParser(), 999),
@@ -40,6 +42,7 @@ var (
 			util.Prioritized(parser.NewATXHeadingParser(), 600),
 			util.Prioritized(parser.NewFencedCodeBlockParser(), 700),
 			util.Prioritized(parser.NewBlockquoteParser(), 800),
+			util.Prioritized(commentBlock{}, 900),
 			paragraphs,
 		),
 		inlines,
@@ -137,6 +140,128 @@ func (lineBreak) Parse(_ ast.Node, block text.Reader, _ parser.Context) ast.Node
 	br := ast.NewString([]byte("<br>"))
 	br.SetCode(true) // 原样输出，不转义
 	return br
+}
+
+var (
+	openComment    = []byte("<!--")
+	closeComment   = []byte("-->")
+	emptyComment1  = []byte("<!-->")
+	emptyComment2  = []byte("<!--->")
+	commentMissKey = parser.NewContextKey()
+)
+
+// commentEnd 返回 s（以 <!-- 开头）中当前注释的结束偏移；本行未闭合时返回 -1。
+func commentEnd(s []byte) int {
+	switch {
+	case bytes.HasPrefix(s, emptyComment1):
+		return len(emptyComment1)
+	case bytes.HasPrefix(s, emptyComment2):
+		return len(emptyComment2)
+	}
+	if i := bytes.Index(s[len(openComment):], closeComment); i >= 0 {
+		return len(openComment) + i + len(closeComment)
+	}
+	return -1
+}
+
+// commentLine 判断单行是否可开启块级 HTML 注释（0–3 空格后以 <!-- 开头，且闭合后行尾无其他可见字符）。
+// closed 表示本行内注释均已闭合；ok 为 false 时交回段落由 commentInline 处理同行正文。
+func commentLine(line []byte) (closed, ok bool) {
+	s := line
+	for range 3 {
+		if len(s) == 0 || s[0] != ' ' {
+			break
+		}
+		s = s[1:]
+	}
+	if !bytes.HasPrefix(s, openComment) {
+		return false, false
+	}
+	for bytes.HasPrefix(s, openComment) {
+		end := commentEnd(s)
+		if end < 0 {
+			return false, true
+		}
+		s = bytes.TrimLeft(s[end:], " \t")
+	}
+	return true, len(s) == 0 || s[0] == '\n' || s[0] == '\r'
+}
+
+// commentBlock 识别块级 <!-- ... --> 注释，产出仅用于静默剔除与跳过扫描的 HTMLBlock。
+type commentBlock struct{}
+
+func (commentBlock) Trigger() []byte                            { return []byte{'<'} }
+func (commentBlock) CanInterruptParagraph() bool                { return true }
+func (commentBlock) CanAcceptIndentedLine() bool                { return false }
+func (commentBlock) Close(ast.Node, text.Reader, parser.Context) {}
+
+func (commentBlock) Open(_ ast.Node, reader text.Reader, _ parser.Context) (ast.Node, parser.State) {
+	line, segment := reader.PeekLine()
+	if _, ok := commentLine(line); !ok {
+		return nil, parser.NoChildren
+	}
+	node := ast.NewHTMLBlock(ast.HTMLBlockType2)
+	node.Lines().Append(segment)
+	reader.AdvanceToEOL()
+	return node, parser.NoChildren
+}
+
+func (commentBlock) Continue(node ast.Node, reader text.Reader, _ parser.Context) parser.State {
+	if lines := node.Lines(); lines.Len() == 1 {
+		first := lines.At(0)
+		if closed, _ := commentLine(first.Value(reader.Source())); closed {
+			return parser.Close
+		}
+	}
+	line, segment := reader.PeekLine()
+	node.Lines().Append(segment)
+	reader.AdvanceToEOL()
+	if bytes.Contains(line, closeComment) {
+		return parser.Close
+	}
+	return parser.Continue | parser.NoChildren
+}
+
+// commentInline 识别段落、标题与表格单元格内闭合的 <!-- ... --> 注释；未闭合时保持原样转义。
+type commentInline struct{}
+
+func (commentInline) Trigger() []byte { return []byte{'<'} }
+
+func (commentInline) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	line, segment := block.PeekLine()
+	if !bytes.HasPrefix(line, openComment) {
+		return nil
+	}
+	if end := commentEnd(line); end >= 0 {
+		node := ast.NewRawHTML()
+		node.Segments.Append(segment.WithStop(segment.Start + end))
+		block.Advance(end)
+		return node
+	}
+	if miss, _ := pc.Get(commentMissKey).(int); segment.Start < miss {
+		return nil
+	}
+	savedLine, savedSegment := block.Position()
+	node := ast.NewRawHTML()
+	node.Segments.Append(segment)
+	lastStop := segment.Stop
+	for {
+		block.AdvanceLine()
+		line, segment = block.PeekLine()
+		if line == nil {
+			pc.Set(commentMissKey, lastStop)
+			block.SetPosition(savedLine, savedSegment)
+			return nil
+		}
+		if i := bytes.Index(line, closeComment); i >= 0 {
+			end := i + len(closeComment)
+			node.Segments.Append(segment.WithStop(segment.Start + end))
+			block.Advance(end)
+			return node
+		}
+		node.Segments.Append(segment)
+		lastStop = segment.Stop
+	}
 }
 
 // emphasis 放宽 CommonMark 对星号的边界规则，使 **“重点”**后文 这类紧贴中文标点的写法正常加粗。

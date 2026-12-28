@@ -345,9 +345,35 @@ func TestRawHTMLIsVisibleTextExceptBreaks(t *testing.T) {
 	body := prose(t, "一<br>二<br/>三<BR />四<br class=x>\n\n组件 <App> 与 </App>\n\n<div onclick=\"x()\">\n<script>alert(1)</script>\n</div>\n\n<!-- 注释 -->\n\n"+
 		"| a |\n| - |\n| x<br>y<img src=x onerror=alert(1)> |\n\n&lt;script&gt; <https://e.com/?a=1&b=2>")
 	wants(t, "正文", body, "一<br>二<br>三<br>四&lt;br class=x&gt;", "组件 &lt;App&gt; 与 &lt;/App&gt;", "&lt;div onclick=&quot;x()&quot;&gt;",
-		"&lt;script&gt;alert(1)&lt;/script&gt;", "&lt;!-- 注释 --&gt;", "x<br>y&lt;img src=x onerror=alert(1)&gt;", "<p>&lt;script&gt; <a",
+		"&lt;script&gt;alert(1)&lt;/script&gt;", "x<br>y&lt;img src=x onerror=alert(1)&gt;", "<p>&lt;script&gt; <a",
 		`href="https://e.com/?a=1&amp;b=2"`)
-	lacks(t, "正文", body, "<script", "<App", "<div onclick", "<!--", "<img")
+	lacks(t, "正文", body, "<script", "<App", "<div onclick", "<!--", "&lt;!--", "注释", "<img")
+}
+
+func TestHTMLCommentsAreSilentlyOmitted(t *testing.T) {
+	out := build(t, map[string]string{
+		"README.md": "<!-- 顶部说明 -->\n# 项目标题 <!-- 标题注 -->\n\n<!-- 一 --> <!-- 二 -->\n<!-->\n<!--->\n<!---->\n\n" +
+			"<!-- 前注 --> 同行可见\n\n甲 <!-- 跨行\n隐藏 --> 乙\n\n" +
+			"<!-- 多行块\n| 假表 | 状态 |\n| - | - |\n| 假行 | DONE |\n-->\n\n" +
+			"| 名 | 状 |\n| - | - |\n| 实表 | DONE <!-- 格注 --> |\n<!-- 紧贴表尾 -->\n\n" +
+			"行内 `<!-- 行内码 -->` 与 \\<!-- 转义注 --> 与 未闭 <!-- 保留未闭\n\n```html\n<!-- 围栏码 -->\n```\n\n    <!-- 缩进码 -->\n",
+	})
+	page := out["README.html"]
+	article := strings.SplitN(strings.SplitN(page, `<article class="prose">`, 2)[1], "</article>", 2)[0]
+	wants(t, "正文", article,
+		`<h1 id="项目标题">项目标题`,
+		"同行可见", "甲 ", " 乙",
+		`<span class="pill" data-tone="done">DONE</span>`,
+		"<code>&lt;!-- 行内码 --&gt;</code>",
+		"&lt;!-- 转义注 --&gt;",
+		"未闭 &lt;!-- 保留未闭",
+		"<pre><code>&lt;!-- 围栏码 --&gt;\n</code></pre>",
+		"<pre><code>&lt;!-- 缩进码 --&gt;\n</code></pre>",
+	)
+	lacks(t, "正文", article, "<p></p>", "<!--", "顶部说明", "标题注", "前注", "跨行", "隐藏", "多行块", "假表", "格注", "紧贴表尾")
+	wants(t, "原文视图", page, "&lt;!-- 顶部说明 --&gt;")
+	wants(t, "检索索引", out[indexPath], "项目标题", "同行可见", "实表", "保留未闭")
+	lacks(t, "检索索引", out[indexPath], "顶部说明", "标题注", "前注", "跨行", "隐藏", "多行块", "假表", "格注", "紧贴表尾")
 }
 
 func TestUntrustedTextCannotBreakOutOfAttributesOrPage(t *testing.T) {
