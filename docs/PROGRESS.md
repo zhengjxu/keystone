@@ -7,7 +7,7 @@
 - **当前版本与运行态**：`v0.1`（`main` · 最新代码提交 `54e4794`）· **M0–M3 全部完成并实测通过**（10 MB 零 CGO 单二进制已涵 `dev`/`build`/`check`/`init` 全命令），**等待用户终验 M3 并拍板是否启动 M4**
 - **正在进行（AI 在干啥）**：协作任务 `fm_c92031c17904` 已完成全部 M3-A/B/C 编码、审查、四仓只读对拍与空白仓 `init → check → dev` 实测，已发起 M3 终验与 M4 门控拍板
 - **等我介入（待拍板 / 待验收）**：**M3 终验与 M4 门控（`m3_user_accept_and_m4_gate`）**——请验收 `context-infra check` 与 `context-infra init` 实测体验（可试跑 `/tmp/context-infra-m3`），并拍板是否启动 M4（统一 Skill `skills/context-infra/`）
-- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 归档单](archive/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](specs/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
+- **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M3 归档单](archive/m3-check-and-init.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 历史 Spec](archive/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
 
 ---
 

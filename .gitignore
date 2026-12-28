@@ -1,6 +1,7 @@
 # Go build artifacts
 /bin/
 /dist/
+/keystone
 /context-infra
 *.exe
 *.out

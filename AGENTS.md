@@ -15,7 +15,7 @@
   - *无损冷归档区*：`docs/research/`、`docs/archive/` 及 `Superseded` ADR **永不默认加载**，仅回溯核查时按索引查阅。
 
 ## 2. 自动化门禁（机械守卫优先于文字记忆）
-- 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`（M3 完成后由本项目原生 `context-infra check` 双重校验与接管）；
+- 文档与目录守卫：`python3 scripts/check-docs-and-layout.py`（与原生 `keystone check` 双轨校验）；
 - Go 构建与测试（M1 建置 `go.mod` 后生效）：`go vet ./... && go test -race ./...`；
 - 可选钩子：`./scripts/install-git-hooks.sh`（提交前）· `./scripts/install-agent-hooks.sh`（会话结束前 `Stop` 拦截）。
 
@@ -31,10 +31,10 @@
 - **`context_infra` 特有红线**：
   - **源仓库纯 Markdown 零侵入**：绝不要求目标仓库添加 YAML Frontmatter、`_index.md` 或私有 Markdown 语法；
   - **零外网 CDN 与离线可用**：渲染产物与伴生站所有 CSS/JS/图标/图表渲染资产必须全本地内嵌，禁止运行时拉取外部 CDN；
-  - **只读扫描安全边界**：`dev` 与 `build` 对目标仓库内容严格只读，绝不回写或污染目标仓库的源文档；用 `25.agent_bridge` 等真实仓做狗粮验证时严禁改动对方仓库任何文件。
+  - **只读扫描安全边界**：`serve`、`build`（源仓侧）与 `check` 对目标仓库内容严格只读，绝不回写或污染目标仓库的源文档；用 `25.agent_bridge` 等真实仓做狗粮验证时严禁改动对方仓库任何文件。
 
 ## 4. 会话结束前交接
-1. **无论本次是否执行 `git commit`**，只要改动了任何文档、目录、`README.md` 或脚本，结束回复前必须运行 `python3 scripts/check-docs-and-layout.py`（有 Go 代码改动时同时跑 `go vet ./... && go test -race ./...`）确保 0 error / 0 warning；
+1. **无论本次是否执行 `git commit`**，只要改动了任何文档、目录、`README.md` 或脚本，结束回复前必须运行 `python3 scripts/check-docs-and-layout.py` 与 `keystone check`（有 Go 代码改动时同时跑 `go vet ./... && go test -race ./...`）确保 0 error / 0 warning；
 2. **需要提交时**，按任务粒度做原子 `git commit`（先提交代码/守卫拿到真实短 SHA，再更新看板，禁留 `见提交` / `TBD` 占位符）；
 3. **全状态面收口（6 项核对）**：更新 [docs/PROGRESS.md](docs/PROGRESS.md)（顶部驾驶舱速览、里程碑态与近 8 条交接，未验证严禁标 `DONE`），并同步核对本次触及的活跃任务单、`docs/IDEAS.md`、活跃 Spec（状态标与 DoD）、`docs/adr/README.md`（含旧 ADR `Superseded` 双向标记）与 `docs/TREE.md`（版本号与状态列）；
 4. **冷归档与合入**：Milestone / 活跃任务单结项即走 Mode C-1 原文迁 `docs/archive/`；活跃 Spec 达合并门槛（大版本收口 / 活跃 Spec `> 4` 份 / 互相覆盖）即走 Mode C-2 合入基线并归档原文，同步更新全仓入链。

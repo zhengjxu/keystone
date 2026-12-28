@@ -1,7 +1,7 @@
 # M3 执行任务单：Go 原生 `check` 守卫与 `init` 冷启动骨架
 
 > **文档状态**：`[历史归档 · M3 已完成]`（Mode C-1 原文归档，详见 [PROGRESS.md](../PROGRESS.md) §2）  
-> **锚定规格与契约**：[v0.1 基线 Spec（F5 / DoD-5）](../specs/v0.1-context-infra-spec.md) · [M3 增量 Spec](../specs/v0.1-m3-check-init-spec.md) · [现行接口契约](../INTERFACE_CONTRACTS.md) · [系统架构](../ARCHITECTURE.md) · [进度驾驶舱](../PROGRESS.md) · [全仓索引](../TREE.md)
+> **锚定规格与契约**：[v0.1 基线 Spec（F5 / DoD-5）](../specs/v0.1-context-infra-spec.md) · [M3 增量 Spec（历史归档）](../archive/v0.1-m3-check-init-spec.md) · [现行接口契约](../INTERFACE_CONTRACTS.md) · [系统架构](../ARCHITECTURE.md) · [进度驾驶舱](../PROGRESS.md) · [全仓索引](../TREE.md)
 
 ---
 
@@ -16,7 +16,7 @@
 ---
 
 ## 2. 9 节点小步推进清单（`fm_c92031c17904`）
-- [x] **Step 1 · `m3_align_spec`**（已完成）：与 Claude 新会话对齐 5 项疑点与 6 项细节裁决，落盘 [v0.1-m3-check-init-spec.md](../specs/v0.1-m3-check-init-spec.md) 与 [INTERFACE_CONTRACTS.md](../INTERFACE_CONTRACTS.md) §5。
+- [x] **Step 1 · `m3_align_spec`**（已完成）：与 Claude 新会话对齐 5 项疑点与 6 项细节裁决，落盘 [v0.1-m3-check-init-spec.md](../archive/v0.1-m3-check-init-spec.md) 与 [INTERFACE_CONTRACTS.md](../INTERFACE_CONTRACTS.md) §5。
 - [x] **Step 2–3 · M3-A `m3a_guard_core` + `m3a_guard_core_review`**（已完成）：`internal/guard` 底座、配置严格解析、归档状态判定、HTML 注释/表格/链接解析、Harness 软链、布局/追踪卫生、`TREE.md` 双向同步、0 断链（含仓外仅 `Stat` 例外）、预算与反抄码/反流水账 + `go/types` 子进程守卫升级；Codex 5 轮审查（`M3A-1`–`M3A-22`）全清，覆盖率 99.4%。
 - [x] **Step 4–5 · M3-B `m3b_guard_sync_and_cli` + `m3b_guard_sync_review`**（已完成）：ADR 双向与 `Superseded` 同步（修复无状态列边界）、`PROGRESS.md` 占位符/近 8 条/`git cat-file --batch-check` SHA 校验、`tasks`/`specs` 归档与可迁移链接、`IDEAS.md` 校验、`TREE.md` 归档同步；接入 `context-infra check` 与 `--hook antigravity-stop|claude-stop` + 全量 36 规则 Python 双轨对拍单测；Codex 2 轮审查（`M3B-1`–`M3B-3`）全清，覆盖率 `guard` 99.6% / `cmd` 93.0%。
 - [x] **Step 6–7 · M3-C `m3c_scaffold_init` + `m3c_scaffold_review`**（已完成）：`internal/scaffold`（`go:embed` 13 份对齐 12-27 基线模板、15 项骨架、默认不覆盖、`--force` 硬保护普通文件 `CLAUDE.md`/`GEMINI.md` 与 `.gitignore` 及多硬链、结构化 `Result.Incomplete`、POSIX shell 引用、`init → check` 一次 0 error/0 warning 强断言）+ `context-infra init` 接入 + `go/types` 写盘守卫双向白名单；Codex 2 轮审查（`M3C-1` 按 macOS 范围撤回闭合、`M3C-2/3/5/7` 闭合，剩余 2 项 P2 `M3C-4/6` 经用户拍板 `fd_c534c829867e` 修复并由总控直验，覆盖率 `scaffold` 95.0% / `cmd` 93.3%）。

@@ -19,3 +19,5 @@
 ## 后果与约束（Consequences & Invariants）
 - 本机通过 `cc-switch` 同步 Skill 时，待 M4 验收成熟后再经用户授权统一切换，开发期严禁擅自覆盖或破坏用户当前正在使用的全局 `repo-contracts-guard`；
 - Skill 文本保持精炼高信噪比，机械规则全部交由 `context-infra check` 执行。
+
+> **落地注记（2026-12-28 · M4）**：最终落地品牌与 CLI 统一拍板为 **`keystone`**（`skills/keystone/`、`cmd/keystone/`，四子命令 `keystone init` / `check` / `serve` / `build`），本 ADR 原决策实质不变。
