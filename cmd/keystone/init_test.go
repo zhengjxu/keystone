@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -180,15 +181,26 @@ func TestInitStaysInCurrentDir(t *testing.T) {
 	}
 }
 
-// Skill 参考手册里的钩子片段照抄就能用：缺少 keystone 时，会话结束钩子放行，提交钩子拦下。
-func TestSkillHookSnippets(t *testing.T) {
+// 初始化生成的 acceptance.md 与 Skill 的 hooks-setup.md 钩子片段保持一致且照抄就能用：
+// 缺少 keystone 时，会话结束钩子放行，提交钩子拦下。
+func TestInitHookSnippets(t *testing.T) {
 	dir := emptyDir(t, "demo")
-	text, err := os.ReadFile("../../skills/keystone/references/hooks-setup.md")
+	if code, _, stderr := initialize(t, "--repo", dir); code != exitOK {
+		t.Fatal(stderr)
+	}
+	text, err := os.ReadFile(dir + "/docs/runbook/acceptance.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := func(lang string) (found []string) {
-		for _, part := range strings.Split(string(text), "```"+lang+"\n")[1:] {
+	if strings.Contains(string(text), "hooks-setup.md") {
+		t.Fatalf("acceptance.md 不应依赖外部 Skill 路径 hooks-setup.md")
+	}
+	skillText, err := os.ReadFile("../../skills/keystone/references/hooks-setup.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := func(src []byte, lang string) (found []string) {
+		for _, part := range strings.Split(string(src), "```"+lang+"\n")[1:] {
 			body, _, _ := strings.Cut(part, "\n```")
 			found = append(found, body)
 		}
@@ -200,9 +212,12 @@ func TestSkillHookSnippets(t *testing.T) {
 	}
 	var claude struct{ Hooks map[string][]group }
 	var antigravity map[string]map[string][]group
-	configs, scripts := blocks("json"), blocks("sh")
+	configs, scripts := blocks(text, "json"), blocks(text, "sh")
 	if len(configs) != 2 || len(scripts) != 1 {
-		t.Fatalf("片段数不对: %d %d", len(configs), len(scripts))
+		t.Fatalf("acceptance.md 片段数不对: %d %d", len(configs), len(scripts))
+	}
+	if !slices.Equal(configs, blocks(skillText, "json")) || !slices.Equal(scripts, blocks(skillText, "sh")) {
+		t.Fatalf("acceptance.md 与 skills/keystone/references/hooks-setup.md 的钩子片段漂移")
 	}
 	if err := json.Unmarshal([]byte(configs[0]), &claude); err != nil {
 		t.Fatal(err)
