@@ -14,7 +14,7 @@
 
 ## 2. 4 步推进清单
 - [x] **Step 1 · `m4a_rename_and_restore_templates`**：`cmd/context-infra` → `cmd/keystone`、`dev` → `serve`、`.context-infra-site` → `.keystone-site`；12 份内置模板严格回归原版并生成干净 `diff -u`；Subagent 审查后原子提交。
-- [ ] **Step 2 · `m4b_keystone_skill`**：落盘 `skills/keystone/`（`SKILL.md` 100% 继承原版规则并接入 `keystone init/check/serve/build`，`resources/` 留 3 份按需模板，`references/` 完整继承 2 份参考，零 Python 守卫脚本）；Subagent 审查后原子提交。
+- [x] **Step 2 · `m4b_keystone_skill`**：落盘 `skills/keystone/`（`SKILL.md` 100% 继承原版规则并接入 `keystone init/check/serve/build`，`resources/` 留 3 份按需模板，`references/` 完整继承 2 份参考，零 Python 守卫脚本）；Subagent 审查后原子提交。
 - [ ] **Step 3 · `m4_verify_and_v01_seal`**：更新全仓契约/架构/索引/手册/ADR-0002，按 Mode C-2 合入 `v0.1-m3-check-init-spec.md` 至基线并归档原文、勾选 DoD-6，编译 `/tmp/keystone` 跑四仓只读双轨对拍（66,931 外部项 0 改动）与空白仓 `init → check → serve → build` 全流程实测，Mode C-1 归档本单并原子提交。
 - [ ] **Step 4 · `m4_user_accept_and_install_gate`**：交付完整 `v0.1` 终验包（含 12 份模板 diff、`SKILL.md` diff 与四仓报告），请用户终验并拍板本机 PATH 安装与全局 Skill 切换方式。
 
@@ -22,4 +22,5 @@
 
 ## 3. 实时工作记录
 - **2026-12-27**：M3 获用户正式验收并结案 `fm_c92031c17904`；用户拍板 `keystone` 统一命名、`serve` 改名、12 份模板回归原版及由总控直接执行 + Subagent 逐步审查，启动 Step 1。
-- **2026-12-28**：完成 Step 1（`cmd/keystone/`、`serve`、`.keystone-site` 与 12 份内嵌模板逐字回归原版基线）；7 包 `-race` 全绿、独立只读 Subagent 审查 `APPROVED`（0 P0/P1/P2，12 份模板 100% 对齐母本零口语化改写），进入 Step 2。
+- **2026-12-28**：完成 Step 1（`cmd/keystone/`、`serve`、`.keystone-site` 与 12 份内嵌模板逐字回归原版基线，commit `0093060`）；7 包 `-race` 全绿、独立只读 Subagent 审查 `APPROVED`（0 P0/P1/P2，12 份模板 100% 对齐母本零口语化改写），进入 Step 2。
+- **2026-12-28**：完成 Step 2（落盘 `skills/keystone/`：`SKILL.md` + 3 份按需模板 + 2 份参考手册，零 Python 脚本）；独立只读 Subagent 审查抓出 1 处 P2（`keystone init --force` 跳过 `.gitignore` 与已有基线 Spec、硬拒普通文件 `CLAUDE.md`/`GEMINI.md` 的精确语义对齐 `scaffold.go`），已按建议修正并复核双轨守卫全绿，进入 Step 3。

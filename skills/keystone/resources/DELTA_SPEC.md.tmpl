@@ -1,0 +1,24 @@
+# {{PROJECT_NAME}} {{DELTA_VERSION}} {{DELTA_TITLE}}（增量专项规格）
+
+> **文档状态**：`[增量现行 · 基于 {{BASE_VERSION}}]`
+> **基线与关联**：[基线主 Spec](../specs/{{BASE_VERSION}}-{{PROJECT_SLUG}}-spec.md) · [接口契约](../INTERFACE_CONTRACTS.md) · [ADR 索引](../adr/README.md) · [进度驾驶舱](../PROGRESS.md)
+> **契约边界**：遵循 [Spec 约定](../specs/README.md) 与 Mode C-2 合入归档规则；禁写施工流水（流水账落 `docs/tasks/`，[PROGRESS.md](../PROGRESS.md) §3 仅写概要）；同目录互引统一用 `../specs/...` 确保迁入 `docs/archive/` 时出链零修改。
+
+---
+
+## 1. 背景、目标与明确不做什么
+- **触发背景**：（关联 `IDEA-NNN`、线上故障或用户需求）
+- **本次目标**：（1~3 条清晰可验证的结果）
+- **明确不做什么**：（划清边界；排除的延伸想法顺手追加 1 行至 `docs/IDEAS.md`）
+
+## 2. 改动方案与行为边界
+- **正常路径**：（新增或变更后的核心行为）
+- **异常与兼容边界**：（Fail-Closed 条件、旧数据/旧配置兼容策略）
+
+## 3. 契约、架构与 ADR 同步清单
+- `docs/INTERFACE_CONTRACTS.md`：（涉及则列出同步条款；无则写“无接口变更”）
+- `docs/ARCHITECTURE.md` / `docs/adr/`：（涉及则填对应 ADR 编号；无则写“无”）
+
+## 4. 可量化验收标准（DoD）
+- [ ] **DoD-1**：（可观察行为 + 强断言自动测试或对照实验）
+- [ ] **DoD-2**：`{{VERIFY_CMD}}` 全绿（0 error / 0 warning），`keystone check` 0 error（遇软 `WARN` 按 Mode C-1/C-2 处置或说明）。

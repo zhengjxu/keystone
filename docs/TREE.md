@@ -75,6 +75,8 @@
 | `internal/render/` | Goldmark HTML 渲染、GitHub 中文锚点、6 类链接分流、图片内容校验、统一 `路径 → 字节` 产物与 `_ci/search-index.js` 生成（`search.go`）及 Node 检索/浮层回归（`search_test.go`） |
 | `internal/scaffold/` | 仓库冷启动骨架生成器（`go:embed` 13 份对齐 12-27 基线模板，`init` 整体预检后写入 12 份 Markdown、`.gitignore` 与两个指向 `AGENTS.md` 的软链；写盘集中收口在 `write.go`） |
 | `internal/server/` | 本机回环 HTTP 预览服务、`Host` 头防重绑定、500ms 双快照轮询原子热替换与无订阅表 SSE 广播 |
+| `skills/` | Agent Skill 根目录（内含统一 Skill `skills/keystone/`） |
+| `skills/keystone/` | 统一 Agent Skill（`SKILL.md`、3 份按需模板与 2 份审计/守卫参考，承接升级 `repo-contracts-guard` 并接入 `keystone init/check/serve/build`，零 Python 守卫脚本） |
 
 ---
 
