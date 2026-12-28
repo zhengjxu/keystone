@@ -255,7 +255,7 @@ func TestInitHookSnippets(t *testing.T) {
 	}
 	stops := map[string]string{
 		claude.Hooks["Stop"][0].Hooks[0].Command:   "check --repo " + dir + " --hook claude-stop",
-		antigravity["keystone"]["Stop"][0].Command: "check --repo .. --hook antigravity-stop",
+		antigravity["keystone"]["Stop"][0].Command: "check --hook antigravity-stop",
 	}
 	if len(stops) != 2 {
 		t.Fatalf("得到 %q", stops)
@@ -275,7 +275,20 @@ func TestInitHookSnippets(t *testing.T) {
 			t.Errorf("应运行 %q 并沿用它的退出码，得到 %q %v", want, out, err)
 		}
 	}
+	if out, err := sh(claude.Hooks["Stop"][0].Hooks[0].Command, "CLAUDE_PROJECT_DIR="); err == nil || strings.ReplaceAll(out, "\n", " ") != "check --hook claude-stop" {
+		t.Errorf("未设 CLAUDE_PROJECT_DIR 时应交由 check 自动定位仓库，得到 %q %v", out, err)
+	}
 	if out, err := sh(scripts[0], "SKIP_DOC_GUARDS=1"); err != nil || out != "" {
 		t.Errorf("SKIP_DOC_GUARDS=1 应跳过提交检查: %q %v", out, err)
+	}
+	// pre-commit 通过后不得用 exec 截断合并在后面的项目原生单测
+	okBin := t.TempDir()
+	link(t, git, okBin+"/git")
+	link(t, fakeCLI(t, 0)+"/keystone", okBin+"/keystone")
+	chain := exec.Command("/bin/sh", "-c", scripts[0]+"\necho after-hook")
+	chain.Dir = dir
+	chain.Env = []string{"PATH=" + okBin}
+	if out, err := chain.Output(); err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), "after-hook") {
+		t.Errorf("pre-commit 通过后应继续执行后续命令，得到 %q %v", out, err)
 	}
 }

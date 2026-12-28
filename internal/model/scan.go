@@ -239,7 +239,7 @@ func Outside(root *os.Root, err error) bool {
 }
 
 var (
-	adrNumberRe = regexp.MustCompile(`^docs/adr/(\d{4})-`)
+	adrNumberRe = regexp.MustCompile(`^docs/adr/(?:[Aa][Dd][Rr]-)?(\d{4})-`)
 	coldDirRe   = regexp.MustCompile(`^docs/(archive|research|product-research|references)/`)
 	dateRe      = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 	dateLineRe  = regexp.MustCompile(`^[>\s]*(?:[-*+]\s+)?\**日期\**\s*[：:]\**\s*(\d{4}-\d{2}-\d{2})`)

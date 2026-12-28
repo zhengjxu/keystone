@@ -266,10 +266,11 @@ func TestTreeOrderStatusAndSummary(t *testing.T) {
 
 func TestADRListingDatesAndSuperseded(t *testing.T) {
 	site := scan(t, map[string]string{
-		"docs/adr/0001-a.md": "# ADR-0001\n- **日期**：2026-11-22（补充 2026-12-01）\n- **状态**：Accepted",
-		"docs/adr/0002-b.md": "# ADR-0002\n- **状态**：Superseded by ADR-0003",
-		"docs/adr/0003-c.md": "# ADR-0003\n- 日期：2026-12-16",
-		"docs/adr/0004-d.md": "# ADR-0004",
+		"docs/adr/0001-a.md":     "# ADR-0001\n- **日期**：2026-11-22（补充 2026-12-01）\n- **状态**：Accepted",
+		"docs/adr/0002-b.md":     "# ADR-0002\n- **状态**：Superseded by ADR-0003",
+		"docs/adr/0003-c.md":     "# ADR-0003\n- 日期：2026-12-16",
+		"docs/adr/0004-d.md":     "# ADR-0004",
+		"docs/adr/ADR-0005-e.md": "# ADR-0005\n- **日期**：2026-12-20",
 		"docs/adr/README.md": "# 索引\n- **日期**：2020-01-01\n\n| 编号 | 标题 | 状态 | 日期 |\n| - | - | - | - |\n" +
 			"| [ADR-0001](0001-a.md) | A | Accepted | 1999-01-01 |\n| [ADR-0002](0002-b.md) | B | Superseded by ADR-0003 | 2026-12-02 |\n",
 	})
@@ -277,8 +278,11 @@ func TestADRListingDatesAndSuperseded(t *testing.T) {
 	for _, d := range site.In(ADR) {
 		got = append(got, d.Number+"/"+d.Date)
 	}
-	if want := []string{"0004/", "0003/2026-12-16", "0002/2026-12-02", "0001/2026-11-22"}; !slices.Equal(got, want) {
+	if want := []string{"0005/2026-12-20", "0004/", "0003/2026-12-16", "0002/2026-12-02", "0001/2026-11-22"}; !slices.Equal(got, want) {
 		t.Errorf("adr = %v, want %v", got, want)
+	}
+	if decs := site.Decisions(); len(decs) != 5 || decs[0].Number != "0005" {
+		t.Errorf("Decisions() 应识别 ADR-0005 前缀并按编号倒序排列: %+v", decs)
 	}
 	if got := paths(site.In(Cold)); got != "docs/adr/0002-b.md" {
 		t.Errorf("被取代的 ADR 应同时列入归档: %s", got)

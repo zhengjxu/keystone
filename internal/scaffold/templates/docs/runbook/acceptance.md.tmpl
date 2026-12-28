@@ -27,7 +27,7 @@ keystone check
 #!/bin/sh
 [ "${SKIP_DOC_GUARDS:-}" = 1 ] && exit 0
 command -v keystone >/dev/null 2>&1 || { echo "找不到 keystone，请先安装并加入 PATH" >&2; exit 1; }
-exec keystone check --repo "$(git rev-parse --show-toplevel)"
+keystone check --repo "$(git rev-parse --show-toplevel)" || exit 1
 ```
 
 ### 2.2 工作区 Agent `Stop` 钩子
@@ -41,7 +41,7 @@ Claude Code（并入 `.claude/settings.json`）：
         "hooks": [
           {
             "type": "command",
-            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check --repo \"${CLAUDE_PROJECT_DIR:-.}\" --hook claude-stop",
+            "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check ${CLAUDE_PROJECT_DIR:+--repo \"$CLAUDE_PROJECT_DIR\"} --hook claude-stop",
             "timeout": 15
           }
         ]
@@ -51,7 +51,7 @@ Claude Code（并入 `.claude/settings.json`）：
 }
 ```
 
-Antigravity（并入 `.agents/hooks.json`，命令在 `.agents` 目录内运行）：
+Antigravity（并入 `.agents/hooks.json`）：
 
 ```json
 {
@@ -59,7 +59,7 @@ Antigravity（并入 `.agents/hooks.json`，命令在 `.agents` 目录内运行�
     "Stop": [
       {
         "type": "command",
-        "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check --repo .. --hook antigravity-stop",
+        "command": "command -v keystone >/dev/null 2>&1 || { echo '{}'; exit 0; }; keystone check --hook antigravity-stop",
         "timeout": 15
       }
     ]
