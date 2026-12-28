@@ -4,7 +4,7 @@
 > **冷热分离纪律**：受 `scripts/check-docs-and-layout.py` 机械守卫（`≤ 300` 行、`≤ 16 KiB`、单行 `≤ 600` B；满 80% 触发 Mode C-1 归档折叠）；未验证严禁标 `DONE`。
 
 ## 驾驶舱速览（10 秒看清全局）
-- **当前版本与运行态**：`v0.1`（`main` · 最新提交 `6107c60`）· **M0–M4 全部完成并实测通过**（10.21 MiB 零 CGO 单二进制 `keystone` 覆盖 `init`/`check`/`serve`/`build`，12 份内嵌模板原版回归，统一 Skill `skills/keystone/` 已落盘），**等待用户终验 `v0.1` 并拍板安装切换**
+- **当前版本与运行态**：`v0.1`（`main` · 最新提交 `98b32b2`）· **M0–M4 全部完成并实测通过**（零 CGO 单二进制 `keystone` 覆盖 `init`/`check`/`serve`/`build`，12 份内嵌模板原版回归，`skills/keystone/` 与 `~/.cc-switch/skills/keystone` worktree `e6e4029` 已同步），**等待用户终验 `v0.1` 并拍板安装切换**
 - **正在进行（AI 在干啥）**：已完成 M4 全部实现、3 轮独立只读 Subagent 审查、Mode C-2 规格合入、四仓只读对拍（66,978 项 0 改动）与空白仓全流程 E2E，进入 `m4_user_accept_and_install_gate`
 - **等我介入（待拍板 / 待验收）**：**`v0.1` 终验与本机安装门控**——① 审阅 12 份原版回归模板与 `skills/keystone/SKILL.md` diff 并终验 `v0.1`；② 拍板是否及往何处安装 `/tmp/keystone` 至 PATH；③ 拍板本机全局 Skill `keystone` 激活方式（与旧 `repo-contracts-guard` 并存/切换/暂放仓内）
 - **全景快捷入口**：[宪章 CORE](CORE.md) · [架构 ARCHITECTURE](ARCHITECTURE.md) · [想法收件箱 IDEAS](IDEAS.md) · [M4 归档单](archive/m4-keystone-and-skill.md) · [v0.1 基线 Spec](specs/v0.1-context-infra-spec.md) · [M3 历史 Spec](archive/v0.1-m3-check-init-spec.md) · [接口契约](INTERFACE_CONTRACTS.md) · [ADR 索引](adr/README.md) · [全仓索引 TREE](TREE.md)
@@ -27,7 +27,7 @@
 | M1：前端风格拍板 + Go 底座 + `dev` 伴生站 | `DONE` | `0ef0602`、`72bf9dd`、`3bd9986` | v2 风格冻结 + Go 底座（Codex 6 轮 `B-1`–`B-31` 全清）+ 嵌入式前端与本地 Mermaid（Codex 6 轮 `F-1`–`F-26` 全清）+ 9.8 MB 单二进制双仓 Chrome 截图与只读哈希实测全绿 |
 | M2：本地秒搜 + `build` 离线静态导出 | `DONE` | `83824b9` | `_ci/search-index.js` 5 档分层秒搜 + `build --out` 原子对换防误删（Codex 5 轮 `M2-1`–`M2-29` 全清、9.9 MB 单二进制、双仓 `dev`/根 HTTP/子路径/`file://` 6 场景 Chrome 截图与只读哈希全绿） |
 | M3：Go 原生 `check` 守卫 + `init` 骨架 | `DONE` | `c0f08ae`、`2fd6cfd`、`54e4794` | 35+1 规则原生 `check`/Stop Hook + 15 项零 Python 骨架 `init`（`guard` 99.6% / `scaffold` 95.0% / `cmd` 93.3%、10 MB 零 CGO 单二进制、四仓 66,931 外部项 0 改动双轨对拍全绿、空白仓 `init→check→dev` 一次全绿，归档见 [m3-check-and-init.md](archive/m3-check-and-init.md)） |
-| M4：`keystone` 统一命名、原版模板回归与统一 Skill 封板 | `DONE` | `0093060`、`dbbe9e7`、`6107c60` | 统一 CLI 为 `keystone`（`init`/`check`/`serve`/`build`、`.keystone-site`）、12 份内嵌模板逐字回归原版、落盘 `skills/keystone/`（零 Python 脚本）、Mode C-2 规格合入、10.21 MiB 单二进制四仓 66,978 外部项 0 改动对拍与空白仓 `init→check→serve→build` E2E 全绿（归档见 [m4-keystone-and-skill.md](archive/m4-keystone-and-skill.md)） |
+| M4：`keystone` 统一命名、原版模板回归与统一 Skill 封板 | `DONE` | `0093060`、`dbbe9e7`、`6107c60`、`98b32b2` | 统一 CLI 为 `keystone`（`init`/`check`/`serve`/`build`、`.keystone-site`）、12 份模板逐字回归并迁出钩子至 `references/hooks-setup.md`、`skills/keystone/` 与本机 `keystone` worktree 同步、Mode C-2 规格合入、四仓 66,978 外部项 0 改动对拍与空白仓 E2E 全绿（归档见 [m4-keystone-and-skill.md](archive/m4-keystone-and-skill.md)） |
 
 ---
 
@@ -48,4 +48,4 @@
 | 2026-12-27 | AGY + Claude + Codex | `3bd9986` | **M1 验收结项**：完成 `internal/assets` 与正式界面/Mermaid/SSE 集成及 Codex 6 轮审查（`F-1`–`F-26` 全清），去符号表单二进制 9.8 MB，双仓（28/25）真实 Chrome 截图、0 外网、0 报错与只读哈希校验全过，勾选 DoD-1/2。 | 立即派发 `m2_search_and_build` 给 Claude Code 启动 M2（本地秒搜 + `build` 离线导出）。 |
 | 2026-12-27 | AGY + Claude + Codex | `83824b9` | **M2 验收结项**：完成 `_ci/search-index.js` 分层秒搜、搜索浮层分批加载、`build --out` 原子对换与 `openDir`/`go/types` 写盘守卫（Codex 5 轮 `M2-1`–`M2-29` 全清，覆盖率 cmd 91.3% / render 98.0%），9.9 MB 单二进制双仓 6 场景 Chrome 实测（含根 HTTP/子路径/`file://`）与只读哈希全绿，勾选 DoD-3/4。 | 进入 `m2_user_accept_and_m3_gate`，请用户实测伴生站并拍板是否启动 M3/M4。 |
 | 2026-12-27 | AGY + Claude + Codex | `54e4794` | **M3 验收结项**（含 `c0f08ae`、`2fd6cfd`）：实现 `internal/guard`（35+1 规则、Stop Hook、36/36 对拍全过、99.6%）与 `internal/scaffold`（15 项骨架、`init` 防误删、95.0%）；10 MB 单二进制四仓只读对拍（66,931 项 0 改动）与空白仓 `init→check→dev` 全绿，勾选 DoD-5 并归档。 | 进入 `m3_user_accept_and_m4_gate`，请用户终验 M3 并拍板 M4。 |
-| 2026-12-28 | AGY + Subagents | `6107c60` | **M4 封板结项**（含 `0093060`、`dbbe9e7`）：统一 `keystone`/`serve`/`.keystone-site`、12 份原版模板逐字回归、`skills/keystone/` 落盘与 Mode C-2 规格合入（3 轮独立审查 0 遗留）；10.21 MiB 单二进制、7 包 `-race`、四仓 66,978 外部项 0 改动对拍与空白仓全流程 E2E 全绿，勾选 DoD-6。 | 请用户终验 `v0.1` 并拍板 `/tmp/keystone` 本机 PATH 安装与全局 Skill `keystone` 切换方式。 |
+| 2026-12-28 | AGY + Subagents | `98b32b2` | **M4 封板与精修收口**（含 `0093060`、`dbbe9e7`、`6107c60`）：统一 `keystone`/`serve`/`.keystone-site`、12 份模板回归与钩子迁出 `hooks-setup.md`、`skills/keystone/` 与 `~/.cc-switch/skills/keystone` worktree（`e6e4029`）同步、Mode C-2 规格合入（4 轮独立审查 0 遗留）；7 包 `-race`、四仓 66,978 项 0 改动与空白仓 E2E 全绿，勾选 DoD-6。 | 请用户终验 `v0.1` 并拍板 `/tmp/keystone` 本机 PATH 安装与 `~/.gemini/config/skills/keystone` 激活。 |
