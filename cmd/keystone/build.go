@@ -18,7 +18,7 @@ import (
 )
 
 // marker 是导出目录的标记文件：非空目录只有带着它才会被替换。
-const marker = ".context-infra-site"
+const marker = ".keystone-site"
 
 // refusal 是导出位置不合要求；其他错误是导出过程失败。
 type refusal struct{ error }
@@ -576,7 +576,7 @@ func writeSite(ctx context.Context, dir *os.Root, name string, source fs.FileInf
 		}
 		return info, err
 	}
-	if s.mark, err = put(marker, []byte("本目录由 context-infra build 生成，再次导出时会整个替换，请勿在此存放其他文件。\n")); err != nil {
+	if s.mark, err = put(marker, []byte("本目录由 keystone build 生成，再次导出时会整个替换，请勿在此存放其他文件。\n")); err != nil {
 		return s, err
 	}
 	for _, name := range slices.Sorted(maps.Keys(pages)) {

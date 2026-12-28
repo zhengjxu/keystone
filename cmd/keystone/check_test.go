@@ -142,7 +142,7 @@ func TestHook(t *testing.T) {
 		if c.reason == "" {
 			want = ""
 		}
-		if reply["decision"] != want || !strings.Contains(reply["reason"], c.reason) || want == "" && stdout != "{}\n" || want != "" && !strings.Contains(reply["reason"], "context-infra check") {
+		if reply["decision"] != want || !strings.Contains(reply["reason"], c.reason) || want == "" && stdout != "{}\n" || want != "" && !strings.Contains(reply["reason"], "keystone check") {
 			t.Errorf("%s %s %v: 应为 %q，理由含 %q，得到 %q", c.kind, c.event, c.args, want, c.reason, stdout)
 		}
 		if c.warn == "" && stderr != "" || !strings.Contains(stderr, c.warn) {

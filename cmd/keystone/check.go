@@ -136,16 +136,16 @@ func (c *command) objection(kind, repo, config string) (reason string, err error
 	}
 	_, report, err := c.inspect(repo, config)
 	if errors.Is(err, guard.ErrConfig) {
-		return fmt.Sprintf("文档守卫无法检查：%v。请修正后运行 context-infra check 确认。", err), nil
+		return fmt.Sprintf("文档守卫无法检查：%v。请修正后运行 keystone check 确认。", err), nil
 	}
 	n := len(report.Errors)
 	if err != nil || n == 0 {
 		return "", err
 	}
 	const most = 10
-	reason = fmt.Sprintf("文档守卫发现 %d 处违规。写代码、文档、调研或改配置都要遵守目录布局与 docs/TREE.md 登记，请先逐条修正，运行 context-infra check 通过后再结束：\n%s", n, list(report.Errors[:min(n, most)]))
+	reason = fmt.Sprintf("文档守卫发现 %d 处违规。写代码、文档、调研或改配置都要遵守目录布局与 docs/TREE.md 登记，请先逐条修正，运行 keystone check 通过后再结束：\n%s", n, list(report.Errors[:min(n, most)]))
 	if n > most {
-		reason += fmt.Sprintf("  ……还有 %d 处，运行 context-infra check 查看\n", n-most)
+		reason += fmt.Sprintf("  ……还有 %d 处，运行 keystone check 查看\n", n-most)
 	}
 	return reason, nil
 }

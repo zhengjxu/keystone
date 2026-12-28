@@ -1,20 +1,20 @@
+<!-- 单一文件索引在 docs/TREE.md，受 keystone check 机械守卫；本文件面向人类读者做项目介绍与顶层导航（默认不限篇幅），严禁维护全仓逐文件清单 -->
 # {{NAME}}
 
-> 当前版本：`{{VERSION}}` · （待填：一句话说明这个项目做什么、给谁用）
+> 当前版本：`{{VERSION}}` · （待填：一句话说明项目定位与目标用户）
 
-## 导航
+## 核心导航
 
-- **开发与智能体入口**：[AGENTS.md](AGENTS.md)（`CLAUDE.md`、`GEMINI.md` 软链至此）· [项目宪章](docs/CORE.md)
-- **进度看板**：[docs/PROGRESS.md](docs/PROGRESS.md)
-- **全仓索引**：[docs/TREE.md](docs/TREE.md)
-- **架构与规格**：[系统架构](docs/ARCHITECTURE.md) · [基线 Spec](docs/specs/{{SPEC_LINK}}) · [接口契约](docs/INTERFACE_CONTRACTS.md)
-- **决策、想法与手册**：[架构决策](docs/adr/README.md) · [想法收件箱](docs/IDEAS.md) · [验收与运维手册](docs/runbook/acceptance.md)
+- **统一开发与智能体入口（L0）**：[AGENTS.md](AGENTS.md)（`CLAUDE.md`、`GEMINI.md` 软链至此）· [项目宪章 CORE](docs/CORE.md)
+- **项目驾驶舱与进度看板（L1）**：[docs/PROGRESS.md](docs/PROGRESS.md)
+- **全仓目录与渐进披露索引（L1）**：[docs/TREE.md](docs/TREE.md)（所有文档、调研与子系统均在此统一登记）
+- **架构与核心规格（L2）**：[系统架构 ARCHITECTURE](docs/ARCHITECTURE.md) · [基线产品规格（{{VERSION}}）](docs/specs/{{SPEC_LINK}}) · [现行接口契约](docs/INTERFACE_CONTRACTS.md)
+- **决策、想法与运维手册**：[ADR 索引](docs/adr/README.md) · [想法收件箱 IDEAS](docs/IDEAS.md) · [构建与验收手册](docs/runbook/acceptance.md)
 
 ## 快速验证
 
 ```bash
-context-infra check   # 检查文档结构与断链
-context-infra dev     # 在浏览器里阅读全部文档
+keystone check
+keystone serve
+# （待填：本项目全量构建与自动化测试命令）
 ```
-
-构建与测试：（待填：本项目的构建与测试命令）

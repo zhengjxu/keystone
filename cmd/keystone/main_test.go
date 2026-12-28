@@ -48,11 +48,11 @@ func TestExitCodes(t *testing.T) {
 		code int
 		say  string
 	}{
-		{"", 2, "用法"}, {"help", 0, "用法"}, {"dev -h", 0, "用法"}, {"serve", 2, `未知命令 "serve"`},
-		{"dev --nope", 2, "nope"}, {"dev extra", 2, `多余的参数 "extra"`}, {"dev --addr 0.0.0.0:4173", 2, "回环"}, {"dev --addr 4173", 2, "监听地址无效"},
-		{"dev --addr 127.0.0.1:65536", 2, "监听地址无效"}, {"dev --addr 127.0.0.1:", 2, "监听地址无效"}, {"dev --addr [[::1]]:0", 2, "监听地址无效"},
-		{"dev --repo " + repo + "/missing", 1, "无法打开仓库目录"}, {"dev --repo " + file, 1, "无法打开仓库目录"},
-		{"dev --repo " + repo + " --addr " + busy.Addr().String(), 1, "无法监听"},
+		{"", 2, "用法"}, {"help", 0, "用法"}, {"serve -h", 0, "用法"}, {"dev", 2, `未知命令 "dev"`},
+		{"serve --nope", 2, "nope"}, {"serve extra", 2, `多余的参数 "extra"`}, {"serve --addr 0.0.0.0:4173", 2, "回环"}, {"serve --addr 4173", 2, "监听地址无效"},
+		{"serve --addr 127.0.0.1:65536", 2, "监听地址无效"}, {"serve --addr 127.0.0.1:", 2, "监听地址无效"}, {"serve --addr [[::1]]:0", 2, "监听地址无效"},
+		{"serve --repo " + repo + "/missing", 1, "无法打开仓库目录"}, {"serve --repo " + file, 1, "无法打开仓库目录"},
+		{"serve --repo " + repo + " --addr " + busy.Addr().String(), 1, "无法监听"},
 		{"build", 2, "--out"}, {"build --out x y", 2, "多余的参数"}, {"build --repo " + repo + "/missing --out x", 1, "无法打开仓库目录"},
 		{"build --repo " + repo + " --out " + repo + "/site", 1, "它在源仓库里"}, {"build --repo " + repo + " --out=", 2, "--out"},
 		{"check --repo " + repo, 1, "FAIL"}, {"check --repo " + repo + "/missing", 1, "无法打开仓库目录"}, {"check --repo " + repo + " --config " + file, 2, "配置文件"},
@@ -82,11 +82,11 @@ type devRun struct {
 	stderr strings.Builder // 仅在 done 之后读取
 }
 
-// startDev 启动 dev 并等到地址打印出来；启动失败时立即返回退出码与错误输出。
+// startDev 启动 serve 并等到地址打印出来；启动失败时立即返回退出码与错误输出。
 func startDev(t *testing.T, args ...string) (*devRun, error) {
 	t.Helper()
 	d, err := launch(5*time.Second, func(ctx context.Context, stdout, stderr io.Writer) int {
-		return run(ctx, append([]string{"dev"}, args...), nil, stdout, stderr)
+		return run(ctx, append([]string{"serve"}, args...), nil, stdout, stderr)
 	})
 	if err == nil {
 		t.Cleanup(d.cancel)
@@ -455,8 +455,8 @@ func TestDevReportsUnreachableImages(t *testing.T) {
 
 // packages 登记全部的包，及其可以依赖的内部包。
 var packages = map[string][]string{
-	"cmd/context-infra": {"model", "render", "server", "guard", "scaffold"},
-	"internal/model":    {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {}, "internal/guard": {}, "internal/scaffold": {},
+	"cmd/keystone":   {"model", "render", "server", "guard", "scaffold"},
+	"internal/model": {}, "internal/server": {}, "internal/render": {"model", "assets"}, "internal/assets": {}, "internal/guard": {}, "internal/scaffold": {},
 }
 
 // 包依赖只能沿既定方向；第三方只有 Goldmark，model 只用它解析，不得产出 HTML。
@@ -555,9 +555,9 @@ func exports(t *testing.T, fset *token.FileSet) types.Importer {
 // build.go 只能经由目录句柄新建；对换与删除只能走 build_rename.go，那里只认单段名字；scaffold/write.go 只新建或就地改写，不能删除；main.go 只用来打开浏览器，guard/git.go 只用来查询 git。
 func TestOnlyBuildWritesToDisk(t *testing.T) {
 	allowed := []string{
-		"cmd/context-infra/build.go (*os.Root).Mkdir", "cmd/context-infra/build.go (*os.Root).OpenFile", "cmd/context-infra/build.go (*os.File).Write",
-		"cmd/context-infra/build_rename.go syscall.Syscall6", "cmd/context-infra/build_rename.go syscall.BytePtrFromString",
-		"cmd/context-infra/main.go os/exec.Command", "cmd/context-infra/main.go (*os/exec.Cmd).Run",
+		"cmd/keystone/build.go (*os.Root).Mkdir", "cmd/keystone/build.go (*os.Root).OpenFile", "cmd/keystone/build.go (*os.File).Write",
+		"cmd/keystone/build_rename.go syscall.Syscall6", "cmd/keystone/build_rename.go syscall.BytePtrFromString",
+		"cmd/keystone/main.go os/exec.Command", "cmd/keystone/main.go (*os/exec.Cmd).Run",
 		"internal/guard/git.go os/exec.CommandContext", "internal/guard/git.go (*os/exec.Cmd).Output",
 		"internal/scaffold/write.go (*os.Root).Mkdir", "internal/scaffold/write.go (*os.Root).OpenFile", "internal/scaffold/write.go (*os.File).WriteAt",
 		"internal/scaffold/write.go (*os.File).Truncate", "internal/scaffold/write.go os.Symlink",
@@ -578,7 +578,7 @@ func TestOnlyBuildWritesToDisk(t *testing.T) {
 			} else if strings.HasSuffix(name, "_test.go") {
 				continue
 			} else if !match { // 其他平台的文件不参与本机类型检查，只许是原子对换与删除的两份实现
-				if !strings.HasPrefix(file, "cmd/context-infra/build_rename") {
+				if !strings.HasPrefix(file, "cmd/keystone/build_rename") {
 					t.Errorf("%s 只在其他平台编译，写盘守卫查不到它", file)
 				}
 				continue

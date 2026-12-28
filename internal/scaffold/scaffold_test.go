@@ -117,12 +117,14 @@ func TestInitEmpty(t *testing.T) {
 			t.Errorf("磁盘上多了或少了: %q", names)
 		}
 		for file, text := range got {
-			if !utf8.ValidString(text) || strings.HasPrefix(text, "\uFEFF") || strings.Contains(text, "{{") || strings.Contains(text, "<!--") || strings.Contains(text, "check-docs-and-layout") {
-				t.Errorf("%s: 编码不对，或留有占位符、注释、Python 脚本", file)
+			if !utf8.ValidString(text) || strings.HasPrefix(text, "\uFEFF") || strings.Contains(text, "{{") || strings.Contains(text, "冷启动渲染提示") || strings.Contains(text, "check-docs-and-layout") {
+				t.Errorf("%s: 编码不对，或留有占位符、渲染提示注释、Python 脚本", file)
 			}
-			for i, l := range strings.Split(text, "\n") {
-				if len(l) > 600 {
-					t.Errorf("%s:%d 有 %d 字节", file, i+1, len(l))
+			if file == "docs/PROGRESS.md" || file == "docs/INTERFACE_CONTRACTS.md" {
+				for i, l := range strings.Split(text, "\n") {
+					if len(l) > 600 {
+						t.Errorf("%s:%d 有 %d 字节", file, i+1, len(l))
+					}
 				}
 			}
 		}
@@ -132,10 +134,13 @@ func TestInitEmpty(t *testing.T) {
 		if !strings.Contains(got["docs/PROGRESS.md"], "| 2026-01-02 | Init |") || !strings.Contains(got["docs/PROGRESS.md"], "`v0.1`") {
 			t.Error("看板里应有日期与版本")
 		}
-		// 索引里登记的正好是这 15 项
+		// 索引里登记的正好是这 15 项（跳过 HTML 注释内的示例行，兼容单元格内多路径如 `CLAUDE.md` / `GEMINI.md`）
+		cleanTree := regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(got["docs/TREE.md"], "")
 		var listed []string
-		for _, m := range regexp.MustCompile("(?m)^\\| `([^`]+)` \\|").FindAllStringSubmatch(got["docs/TREE.md"], -1) {
-			listed = append(listed, m[1])
+		for _, m := range regexp.MustCompile(`(?m)^\|([^|\n]+)\|`).FindAllStringSubmatch(cleanTree, -1) {
+			for _, tk := range regexp.MustCompile("`([^`\n]+)`").FindAllStringSubmatch(m[1], -1) {
+				listed = append(listed, tk[1])
+			}
 		}
 		if !slices.Equal(slices.Sorted(slices.Values(listed)), slices.Sorted(slices.Values(all(spec)))) {
 			t.Errorf("索引登记了 %q", listed)

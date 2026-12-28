@@ -38,7 +38,7 @@ func emptyDir(t *testing.T, name string) string {
 // 空目录初始化后，一次通过检查并能生成伴生站。
 func TestInitThenCheck(t *testing.T) {
 	for name, args := range map[string][]string{
-		"demo": nil, "我的 项目": {"--version", "v1.2.3"}, "x": {"--name", strings.Repeat("长", 40)}, "已归档的 TBD 工具": {}, "待提交 Changelog": {},
+		"demo": nil, "我的 项目": {"--version", "v1.2.3"}, "x": {"--name", strings.Repeat("长", 40)}, "已归档的工具": {}, "Changelog 工具": {},
 		"R&D": nil, "O'Reilly": nil, "$HOME": nil,
 	} {
 		dir := emptyDir(t, name)
@@ -64,11 +64,11 @@ func TestInitThenCheck(t *testing.T) {
 	}
 }
 
-// fakeCLI 返回一个目录，里面的 context-infra 逐行打印收到的参数，再以 code 退出。
+// fakeCLI 返回一个目录，里面的 keystone 逐行打印收到的参数，再以 code 退出。
 func fakeCLI(t *testing.T, code int) string {
 	t.Helper()
 	bin := t.TempDir()
-	if err := os.WriteFile(bin+"/context-infra", fmt.Appendf(nil, "#!/bin/sh\nprintf '%%s\\n' \"$@\"\nexit %d\n", code), 0o755); err != nil {
+	if err := os.WriteFile(bin+"/keystone", fmt.Appendf(nil, "#!/bin/sh\nprintf '%%s\\n' \"$@\"\nexit %d\n", code), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin
@@ -90,8 +90,8 @@ func TestInitWithExistingSpec(t *testing.T) {
 		if !strings.Contains(string(pages[target]), "我的设计") {
 			t.Errorf("没有生成 %s", target)
 		}
-		for _, page := range []string{"AGENTS.html", "README.html", "docs/runbook/acceptance.html"} {
-			m := regexp.MustCompile(`<a [^>]*href="([^"]+)"[^>]*>基线 Spec</a>`).FindSubmatch(pages[page])
+		for _, page := range []string{"AGENTS.html", "README.html", "docs/PROGRESS.html", "docs/runbook/acceptance.html"} {
+			m := regexp.MustCompile(`<a [^>]*href="([^"]+)"[^>]*>[^<]*基线[^<]*</a>`).FindSubmatch(pages[page])
 			if m == nil {
 				t.Errorf("%s 里没有基线 Spec 的链接", page)
 				continue
@@ -180,7 +180,7 @@ func TestInitStaysInCurrentDir(t *testing.T) {
 	}
 }
 
-// 手册里的钩子片段照抄就能用：缺少 context-infra 时，会话结束钩子放行，提交钩子拦下。
+// 手册里的钩子片段照抄就能用：缺少 keystone 时，会话结束钩子放行，提交钩子拦下。
 func TestInitHookSnippets(t *testing.T) {
 	dir := emptyDir(t, "demo")
 	if code, _, stderr := initialize(t, "--repo", dir); code != exitOK {
@@ -242,8 +242,8 @@ func TestInitHookSnippets(t *testing.T) {
 		return strings.TrimSpace(string(out)), err
 	}
 	stops := map[string]string{
-		claude.Hooks["Stop"][0].Hooks[0].Command:        "check --repo " + dir + " --hook claude-stop",
-		antigravity["context-infra"]["Stop"][0].Command: "check --repo .. --hook antigravity-stop",
+		claude.Hooks["Stop"][0].Hooks[0].Command:   "check --repo " + dir + " --hook claude-stop",
+		antigravity["keystone"]["Stop"][0].Command: "check --repo .. --hook antigravity-stop",
 	}
 	if len(stops) != 2 {
 		t.Fatalf("得到 %q", stops)
@@ -256,7 +256,7 @@ func TestInitHookSnippets(t *testing.T) {
 	if out, err := sh(scripts[0]); err == nil {
 		t.Errorf("缺少程序时应拦下提交: %q", out)
 	}
-	link(t, fakeCLI(t, 1)+"/context-infra", bin+"/context-infra")
+	link(t, fakeCLI(t, 1)+"/keystone", bin+"/keystone")
 	stops[scripts[0]] = "check --repo " + dir
 	for command, want := range stops {
 		if out, err := sh(command); err == nil || strings.ReplaceAll(out, "\n", " ") != want {

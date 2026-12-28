@@ -1,4 +1,4 @@
-// Command context-infra 把遵循纯 Markdown 工程记忆规范的仓库渲染成本地伴生文档站。
+// Command keystone 把遵循纯 Markdown 工程记忆规范的仓库渲染成本地伴生文档站，并提供原生守卫与骨架初始化。
 package main
 
 import (
@@ -26,10 +26,10 @@ const (
 	exitUsage
 )
 
-const usage = `用法：context-infra <命令> [参数]
+const usage = `用法：keystone <命令> [参数]
 
 命令：
-  dev     启动本机热更新伴生站   [--repo <目录>] [--addr <host:port>] [--open]
+  serve   启动本机热更新伴生站   [--repo <目录>] [--addr <host:port>] [--open]
   build   导出离线静态站         [--repo <目录>] --out <目录>
   check   检查文档结构与断链     [--repo <目录>] [--config <文件>] [--hook antigravity-stop|claude-stop]
   init    生成工程记忆骨架       [--repo <目录>] [--name <名称>] [--version <版本>] [--force]
@@ -51,8 +51,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	c.SetOutput(stderr)
 	c.Usage = func() { fmt.Fprint(stderr, usage) }
 	switch args[0] {
-	case "dev":
-		return c.dev(args[1:])
+	case "serve":
+		return c.serve(args[1:])
 	case "build":
 		return c.build(args[1:])
 	case "check":
@@ -74,7 +74,7 @@ type command struct {
 }
 
 func (c *command) fail(code int, format string, args ...any) int {
-	fmt.Fprintf(c.stderr, "context-infra: "+format+"\n", args...)
+	fmt.Fprintf(c.stderr, "keystone: "+format+"\n", args...)
 	return code
 }
 
@@ -91,7 +91,7 @@ func (c *command) parse(args []string) (code int, ok bool) {
 	return exitOK, true
 }
 
-func (c *command) dev(args []string) int {
+func (c *command) serve(args []string) int {
 	repo := c.String("repo", ".", "目标仓库目录")
 	addr := c.String("addr", "127.0.0.1:4173", "监听地址，仅限本机回环")
 	open := c.Bool("open", false, "启动后打开浏览器")

@@ -35,7 +35,11 @@
 | `docs/adr/0002-unified-skill-absorbing-repo-contracts-guard.md` | Accepted | 规划 Skill 形态与本机迁移边界时读：合并为单一 Skill 承接升级 `repo-contracts-guard`，不并存两套 |
 
 ### 1.3 活跃并行单项与 AI 自主运行笔记（按需启用，仅登记实际文件）
-- 遇到多线并行、大阶段推进或疑难排查时，按 `docs/tasks/<topic>.md` 扁平落盘并实时刷新，结项走 Mode C-1 原文迁入 `docs/archive/<topic>.md` 并更新全仓入链。当前暂无活跃任务单。
+- 遇到多线并行、大阶段推进或疑难排查时，按 `docs/tasks/<topic>.md` 扁平落盘并实时刷新，结项走 Mode C-1 原文迁入 `docs/archive/<topic>.md` 并更新全仓入链。
+
+| 路径 | 状态 | 摘要（锚定目标 / 当前焦点） |
+| :--- | :---: | :--- |
+| `docs/tasks/m4-keystone-and-skill.md` | `[活跃 · 进行中]` | M4（`keystone` 统一命名、原版模板回归、统一 keystone Skill 与 `v0.1` 封板）4 步推进单 |
 
 ### 1.4 调研与无损冷归档区（永不默认加载，仅回溯核查时按索引查阅）
 - 后续外部调研、技术对比与原件统一落盘于 `docs/research/<date>-<topic>.md`；已结项执行详单与已合入历史增量 Spec 扁平原文归档至 `docs/archive/<file>.md`，豁免体积上限且强检 0 断链。
@@ -62,8 +66,8 @@
 | `scripts/check-docs-and-layout.py` | Day-0 零依赖文档结构、0 断链、`TREE.md` 双向同步与预算守卫（M3 后由原生 `context-infra check` 双重校验接管） |
 | `scripts/install-git-hooks.sh` | 可选本机 Git `pre-commit` 钩子安装器 |
 | `scripts/install-agent-hooks.sh` | 可选工作区 Agent `Stop` 钩子安装器（覆盖非提交回合，支持 Antigravity / Claude Code） |
-| `cmd/` | 可执行命令根目录（含主 CLI 入口 `cmd/context-infra/`） |
-| `cmd/context-infra/` | `context-infra` 主 CLI 入口、`dev`、`build`（原子对换与单段卸载）、`check`（CLI 与 Stop Hook）、`init`（冷启动骨架）、包依赖 DAG 与 `go/types` 写盘/子进程守卫及回归测试 |
+| `cmd/` | 可执行命令根目录（含主 CLI 入口 `cmd/keystone/`） |
+| `cmd/keystone/` | `keystone` 主 CLI 入口、`serve`、`build`（原子对换与单段卸载）、`check`（CLI 与 Stop Hook）、`init`（冷启动骨架）、包依赖 DAG 与 `go/types` 写盘/子进程守卫及回归测试 |
 | `internal/` | 私有核心包根目录（扫描、渲染、预览服务、内嵌资产及 M3 门控守卫） |
 | `internal/assets/` | `go:embed` 静态前端资产包（仅导出 `var FS embed.FS`：亮暗 CSS、交互与 `ciSearch` 本地检索 JS、gzipped `mermaid@11.17.2` 与 MIT LICENSE，零外网） |
 | `internal/guard/` | Go 原生文档与布局只读守卫引擎（全量 35+1 规则已落盘：`.docguard.json`、软链/布局/Git 追踪、`TREE.md` 双向、0 断链、预算、ADR/PROGRESS/tasks/specs/IDEAS/TREE 状态同步与 Python 双轨对拍；严禁写盘与联网） |
@@ -74,10 +78,10 @@
 
 ---
 
-## 3. 模块依赖方向（DAG，已由 `cmd/context-infra/main_test.go` `TestPackageBoundaries` 机械守死）
+## 3. 模块依赖方向（DAG，已由 `cmd/keystone/main_test.go` `TestPackageBoundaries` 机械守死）
 
 ```text
-  cmd/context-infra (CLI) ──┬──▶ internal/server (Dev HTTP & Live Reload，零 model/render 依赖)
+  cmd/keystone (CLI) ──┬──▶ internal/server (Local HTTP & Live Reload，零 model/render 依赖)
                             ├──▶ internal/render (Markdown / HTML / Search) ──▶ internal/model (Read-Only Scanner + AST Parser)
                             │         └──▶ internal/assets (go:embed，已落盘)
                             ├──▶ internal/guard  (DocGuard Engine，已落盘)

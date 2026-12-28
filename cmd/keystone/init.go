@@ -40,7 +40,7 @@ func (c *command) init(args []string) int {
 	if err != nil {
 		return c.fail(exitFailure, "初始化 %s 没有完成: %v", root.Name(), err)
 	}
-	fmt.Fprintf(c.stdout, "接下来补全各文档里的“待填”处，再运行：\n  context-infra check --repo %s\n", quote(root.Name()))
+	fmt.Fprintf(c.stdout, "接下来补全各文档里的“待填”处，再运行：\n  keystone check --repo %s\n", quote(root.Name()))
 	return exitOK
 }
 
