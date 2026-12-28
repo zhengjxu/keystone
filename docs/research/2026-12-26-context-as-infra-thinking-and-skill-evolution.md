@@ -10,7 +10,7 @@
 2026-12-25 至 2026-12-26，我们围绕多 Coding Agent（Codex / Claude Code / Antigravity）长期协同开发时的上下文管理痛点，完成了一次从「方法论剖析 → Skill 升级实测 → 伴生文档框架立项」的完整推演。
 
 触发点来自两个并行的观察：
-1. **对标外部最佳实践（PGSTY / Mimus 与 OINK 框架）**：研读老冯关于原生黑板模式、一人数据库公司工程管理与 OINK 伴生文档框架的三篇实战总结（原件存于本机 `/Users/bytedance/Desktop/Repos/26.agent_flow/`），提炼出三条直击 AI 工程本质的原则：
+1. **对标外部最佳实践（PGSTY / Mimus 与 OINK 框架）**：研读老冯关于原生黑板模式、一人数据库公司工程管理与 OINK 伴生文档框架的三篇实战总结（原件存于本机 `~/Desktop/Repos/26.agent_flow/`），提炼出三条直击 AI 工程本质的原则：
    - **省注意力（*Attention is all you need*）**：AI 时代最稀缺的不是算力，而是人的注意力带宽。与其在项目根目录翻散装草稿或逐行读代码 diff，不如用伴生文档站作为人与 Agent 之间的沟通与验收界面——左目录、右大纲、中间架构图与对比表，扫一眼拍板或打回；
    - **给 Agent 立法与续命（软件的 DNA）**：大模型本身人人可订阅、没有壁垒；跨会话不失忆靠的是把使命愿景、模块边界、接口契约、ADR 决策与规格沉淀成越用越厚的 **Context（环境资产）**；
    - **信任硬通货**：清爽、零断链、可直接输出 `.md` 原文的文档站，既写给人看，也写给外部评审 Agent 看。
@@ -22,7 +22,7 @@
 
 ## 2. 第一阶段落地：`repo-contracts-guard` Skill 升级与实证结果
 
-在立项 `context_infra` 之前，我们先对既有 `repo-contracts-guard` Skill（源仓 `/Users/bytedance/.cc-switch/skills/repo-contracts-guard`，核心提交 `24b2d93` 及后续增量 `250ad15` / `2004aa9` / `44de9d7`）完成了一次系统性架构升级，核心改动与实测结果沉淀如下：
+在立项 `context_infra` 之前，我们先对既有 `repo-contracts-guard` Skill（源仓 `~/.cc-switch/skills/repo-contracts-guard`，核心提交 `24b2d93` 及后续增量 `250ad15` / `2004aa9` / `44de9d7`）完成了一次系统性架构升级，核心改动与实测结果沉淀如下：
 
 ### 2.1 六项核心设计升级
 1. **L0 / L1 / L2 渐进式披露路由（控量加载）**：

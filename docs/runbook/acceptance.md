@@ -42,9 +42,9 @@ SKIP_DOC_GUARDS=1 git commit -m "wip: ..."
 
 ## 3. 双仓只读狗粮验收 SOP（M1 起使用）
 
-1. **本仓自举验收**：在 `/Users/bytedance/Desktop/Repos/28.context_infra` 运行 `keystone serve`，确认驾驶舱首页、全部实际存在的栏目、Mermaid、亮暗主题、本地搜索与热更新全部正常；
-2. **外部主力仓零改造只读验收**：对 `/Users/bytedance/Desktop/Repos/25.agent_bridge` 运行 `keystone serve --repo /Users/bytedance/Desktop/Repos/25.agent_bridge`，并在验收前后执行 `git -C /Users/bytedance/Desktop/Repos/25.agent_bridge status` 与文件哈希比对确认**零文件被修改或新增**；
-3. **离线静态产物验收**：运行 `keystone build --repo /Users/bytedance/Desktop/Repos/25.agent_bridge --out /tmp/keystone-smoke`（`--out` 必填，支持 `darwin/{amd64,arm64}` 与 `linux/{amd64,arm64}`，其他平台 Fail-Closed 报错退出 `1`），核查目录含精确小写 `.keystone-site` 标记、`_ci/search-index.js`、0 外网资源标签，并在根路径 HTTP、子路径 HTTP 与 `file://` 双击打开三种方式下验证 0 断链、搜索与 Mermaid 均可用。
+1. **本仓自举验收**：在 `~/Desktop/Repos/28.context_infra` 运行 `keystone serve`，确认驾驶舱首页、全部实际存在的栏目、Mermaid、亮暗主题、本地搜索与热更新全部正常；
+2. **外部主力仓零改造只读验收**：对 `~/Desktop/Repos/25.agent_bridge` 运行 `keystone serve --repo ~/Desktop/Repos/25.agent_bridge`，并在验收前后执行 `git -C ~/Desktop/Repos/25.agent_bridge status` 与文件哈希比对确认**零文件被修改或新增**；
+3. **离线静态产物验收**：运行 `keystone build --repo ~/Desktop/Repos/25.agent_bridge --out /tmp/keystone-smoke`（`--out` 必填，支持 `darwin/{amd64,arm64}` 与 `linux/{amd64,arm64}`，其他平台 Fail-Closed 报错退出 `1`），核查目录含精确小写 `.keystone-site` 标记、`_ci/search-index.js`、0 外网资源标签，并在根路径 HTTP、子路径 HTTP 与 `file://` 双击打开三种方式下验证 0 断链、搜索与 Mermaid 均可用。
 4. **跨平台真机待办**：当前 Linux `renameat2`/`unlinkat` 分支在 macOS 上仅完成 `GOOS=linux GOARCH={amd64,arm64} go vet ./...`；发布 Linux 产物前，须在真实 Linux 环境（建议同时覆盖含 `CAP_DAC_OVERRIDE` 的 root 容器）跑一次 `go test -race -count=1 ./cmd/...`。
 
 ---

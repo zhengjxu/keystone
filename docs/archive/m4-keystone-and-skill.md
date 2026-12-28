@@ -7,7 +7,7 @@
 
 ## 1. 已拍板范围与分工（2026-12-27）
 - **品牌与 CLI 统一**：Skill 与命令行统一命名为 **`keystone`**（`skills/keystone/`、`cmd/keystone/`、静态标记 `.keystone-site`，Go module 名与仓库目录 `28.context_infra` 不动）；四子命令定为 `keystone init / check / serve / build`（`dev` 直接改名 `serve`，不留旧名）。
-- **12 份模板严格回归原版**：`internal/scaffold/templates/` 以 `/Users/bytedance/.cc-switch/skills/repo-contracts-guard/resources/`（12-27 04:30）逐字原文为母本，零口语化改写、零条款删减，仅做 3 类机械替换（命令与钩子、消除空白仓不存在路径/渲染提示/示例行、参数占位替换）。
+- **12 份模板严格回归原版**：`internal/scaffold/templates/` 以 `~/.cc-switch/skills/repo-contracts-guard/resources/`（12-27 04:30）逐字原文为母本，零口语化改写、零条款删减，仅做 3 类机械替换（命令与钩子、消除空白仓不存在路径/渲染提示/示例行、参数占位替换）。
 - **执行与审查分工**：由 Antigravity 总控直接完成全部 M4 改动，每步完成后启动独立只读 `research` Subagent 做务实审查（聚焦 P2+、仅限 macOS、核对零遗漏与零非预期重写）；开发期严禁触碰本机 PATH 或 `~/.cc-switch/skills/repo-contracts-guard/`。
 
 ---
