@@ -2,7 +2,7 @@
 name: keystone
 description: >-
   跨语言仓库工程契约、L0/L1/L2 渐进式披露、静/热/冷文档分层（CORE、ARCHITECTURE、IDEAS、基线+增量 Spec、PROGRESS 驾驶舱、docs/tasks/、docs/archive/）、机械防腐化护栏与纯 Markdown 伴生文档站技能。适用场景：
-  （1）开启新项目时一键初始化 AGENTS.md、CORE.md、TREE.md、PROGRESS.md、INTERFACE_CONTRACTS.md、specs、adr、runbook 与守卫脚本（Bootstrap 冷启动）；
+  （1）开启新项目时一键初始化 AGENTS.md、CORE.md、TREE.md、PROGRESS.md、INTERFACE_CONTRACTS.md、specs、adr、runbook 与机械守卫（Bootstrap 冷启动）；
   （2）审计与瘦身存量仓库膨胀文档，将可检查规则迁入可执行脚本与单测（Audit & Harden）；
   （3）Milestone/单项结项冷归档（Mode C-1）或增量 Spec 达阈值合入基线主 Spec（Mode C-2）（Compact & Archive）；
   （4）项目进行中将新踩的坑与工程教训按三层防复发精准沉淀，防止热区文档膨胀（Lesson Capture）；
@@ -38,7 +38,7 @@ description: >-
      - **`docs/tasks/<topic>.md`（统一承接执行流水账）**：除单回合 1~2 行纯微修（无后续跟踪/验收需求）外，凡需推进、排查、验证或跨回合跟进的工作，实施前均新建或续写同主题 `docs/tasks/<topic>.md`（顶部锚定对应 Spec/模块，不限体积、**不硬套僵硬模板**，单回合闭环工作可精简记录并在结项时直接归档；单次纯只读调研直接落 `docs/research/`，无需另建 `docs/tasks/`），遵守**实时刷新纪律**——每完成一小步或切换上下文/等待前实时刷新背景、关键思路（含已排除路径）、改动与实测进度；结项走 **Mode C-1** 原文迁 `docs/archive/`；
      - **`docs/PROGRESS.md`（只做总览与概要，绝不堆流水账）**：顶部「驾驶舱速览」只写全局焦点与待人工拍板/验收指针（不展开各阶段提交号和测试细节）；§3「活跃任务区」按任务写清现状概要与 `docs/tasks/` 跳转链接（不限死 1 行、不堆逐轮排错/测试流水账），阶段变化或遇阻塞/待人工介入时同步刷新顶部驾驶舱。
    - **无损冷归档区（`docs/archive/`、`docs/research/`，以及兼容旧仓的 `docs/product-research/`、`docs/references/`、历史 Spec、`Superseded` ADR）**：
-     - **统一调研收口**：新项目将竞品对比、技术调研与外部原件统一落 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)，在 `TREE.md` 用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分）；守卫脚本继续向后兼容旧仓已有的 `product-research/` 与 `references/`；
+     - **统一调研收口**：新项目将竞品对比、技术调研与外部原件统一落 `docs/research/`（模板见 [resources/RESEARCH.md.tmpl](./resources/RESEARCH.md.tmpl)，在 `TREE.md` 用 `[竞品对比]` / `[技术调研]` / `[外部原件]` 区分）；机械守卫继续向后兼容旧仓已有的 `product-research/` 与 `references/`；
      - **物理扁平保 0 断链**：`docs/archive/` 严守第 2 层扁平结构（`docs/archive/<file>.md`，不建第 3 层子目录）；在 `docs/specs/`、`docs/tasks/` 内引用同目录文件时统一写 `../specs/...` 或 `../tasks/...`（不用裸文件名），确保迁入 `docs/archive/` 时出链零修改，迁移后同步更新全仓（含 `docs/archive/` 内）指向该文件的入链即可保持 0 断链；在 `docs/TREE.md` 冷归档区按 `[已合入 vX.Y · Spec]` / `[已结项 · Task]` 标签分栏展示；
      - 冷归档区**原文永久留存不压缩、豁免体积上限、永不默认加载**，仍受 `docs/` 白名单、`TREE.md` 双向索引与全仓 **0 断链** 守卫。
 3. **存量审计先评审再动手**：进入 Audit 模式时，必须先只读盘点并提交方案让用户 Review，**获批前严禁修改或删除任何文件**。
