@@ -112,7 +112,7 @@ description: >-
 3. **同步索引与复验**：同步更新 `docs/TREE.md`（若最后一个 `docs/tasks/*.md` 已迁走，确保无裸目录反引号残留），运行 `keystone check --repo .` 确认 0 error、0 断链且 `PROGRESS.md` 预算告警消除。
 
 ### Mode C-2：增量 Spec 合入基线（Spec Compaction）
-触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，机械守卫输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
+触发条件（满足其一即执行）：① **大版本 / 大 Milestone 封板收口**；② `docs/specs/` 活跃 Spec 数量超软阈值（活跃 Spec = 现行基线 + 活跃增量总数，不含 `README.md` 与已标历史归档 Spec，默认 `> 4` 份，`keystone check` 输出 `WARN`）；③ **新增量 Spec 推翻或修订了尚未合入的旧增量 Spec 条款**。
 
 1. **吸收进基线主 Spec**：新需求将使活跃 Spec `> 4` 份时，先将**已验收落地**的旧增量中长期有效的产品行为、边界规则与 DoD 吸收进现行（或新版）基线主 Spec，再为新需求新建增量 Spec（不把未实现需求塞进定稿基线）；若既有增量均未验收，优先推进收口或经人拍板在 `.docguard.json` 临时调高软阈值，严禁强行合入未验收规格；同步核对 `docs/ARCHITECTURE.md`、`docs/INTERFACE_CONTRACTS.md` 与（若有）条款追踪测试映射表。
 2. **增量原文冷归档与入链同步（不删除、0 断链）**：将已合入的增量 Spec 头部状态改为 `[已合入 vX.Y · 历史归档]`（附基线主 Spec 链接），直接从 `docs/specs/` 迁入扁平的 `docs/archive/`（因文内同级引用已用 `../specs/...`，出链零修改）；随后全局检索并更新全仓（含 `PROGRESS.md`、`IDEAS.md`、`docs/tasks/`、既有 `docs/archive/` 及含具体增量链接的 `AGENTS.md`）指向原 `specs/<delta>.md` 路径的入链。
